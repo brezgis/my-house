@@ -105,4 +105,8 @@ Press `I` in the house, or "About this house & sources" on the welcome card, for
 - Models, textures, pictures, music and typefaces are public-domain or CC0 unless noted.
   Each is credited in `site/assets/CREDITS.md`.
 
+## Licence
+
+The code is [MIT licensed](LICENSE). The models, textures, pictures, music and typefaces keep their own licences, which are listed in [`site/assets/CREDITS.md`](site/assets/CREDITS.md).
+
 Built by Anna with Claude.
