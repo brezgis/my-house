@@ -1,3 +1,5 @@
+<div align="center">
+
 # Anna's House
 
 This is a house you can walk into, in the browser. It is a shingled Arts-and-Crafts bungalow on a small floating
@@ -5,14 +7,44 @@ island, furnished with books, pictures, a piano, a kitchen that can really cook,
 
 **The door is open at [house.brezgis.com](https://house.brezgis.com), and the kettle is on.**
 
-![Going through the garden gate and up the brick path to the house](docs/demo.webp)
+<img src="docs/demo.webp" alt="Going through the garden gate and up the brick path to the house" width="100%">
 
-| | |
-|---|---|
-| ![Crossing the living room towards the garden doors](docs/living-room.webp) | ![Jigsaw pieces sliding into place in a picture of kittens in a basket](docs/jigsaw.webp) |
-| The living room opens onto the garden through glass doors. | A jigsaw is waiting on the dining table, and every piece can be picked up and fitted. |
-| ![Walking towards a wooden bridge over a koi pond](docs/pond.webp) | ![Day turning to evening as the windows of the house light up](docs/evening.webp) |
-| Koi swim under the bridge in the garden, beside the willow. | The house keeps your hour, and its windows light up when evening comes. |
+</div>
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/living-room.webp" alt="Crossing the living room towards the garden doors" width="100%">
+
+The living room opens onto the garden through glass doors.
+
+</td>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/jigsaw.webp" alt="Jigsaw pieces sliding into place in a picture of kittens in a basket" width="100%">
+
+A jigsaw is waiting on the dining table, and every piece can be picked up and fitted.
+
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/pond.webp" alt="Walking towards a wooden bridge over a koi pond" width="100%">
+
+Koi swim under the bridge in the garden, beside the willow.
+
+</td>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/evening.webp" alt="Day turning to evening as the windows of the house light up" width="100%">
+
+The house keeps your hour, and its windows light up when evening comes.
+
+</td>
+</tr>
+</table>
 
 Downstairs you can cook, play the piano, put together a jigsaw at the dining table, or sit by the fire. Upstairs you can
 play chess against one of the butlers, spin the globe and look through the telescope. The house keeps the hour of
