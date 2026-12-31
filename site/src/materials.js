@@ -14,6 +14,23 @@ export function setTextureTier(t) { texTier = t ?? 'full'; }
 // tier wants at full size are then fetched one at a time once the house is up (sharpenTextures, called from main.js) and
 // swapped in, which nobody sees happen. (As the town and the lab do. Until 2026-11 the full ones were fetched at start-up,
 // and the threshold waited for 25 MB of them.)
+// On a plain visit the threshold waits only for the photographs that make the first view what it is, the colours of what
+// can be seen from the garden and the hall. Everything else (how rough or how grained a surface is, and the cloths and tiles
+// of rooms further in) stands in as a single neutral pixel and is fetched next, before anything else is asked for: `finished`
+// resolves when it is all in. The arrival (welcome.js) waits for that behind its fade, so no one sees a room without it.
+const LATER = new Set(['leather', 'wicker', 'marble', 'tile_hex', 'tile_subway', 'velvet', 'painted_wood']);
+let holdBack = false, finishedOk; const later = [];
+export const finished = new Promise(ok => { finishedOk = ok; });
+export function setHoldBack(on) { holdBack = on; if (!on) finishedOk(); }
+const pixel = css => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.fillStyle = css; g.fillRect(0, 0, 1, 1); return c; };
+const STAND_IN = { color: '#8a8078', normal: '#8080ff', rough: '#ffffff' };
+// a picture put in place of another of a different size: three gives a texture its size on the card once and for all, so the old ones go first
+function swap(e, img) { for (const t of [e.base, ...e.clones]) t.dispose(); e.base.image = img; e.loaded = true; e.base.needsUpdate = true; for (const c of e.clones) c.needsUpdate = true; }
+export function fetchLater() {
+  let left = later.length; if (!left) return finishedOk();
+  const one = () => { if (!--left) finishedOk(); };
+  for (const { url, e } of later.splice(0)) decodedImage(url, img => { swap(e, img); one(); }, one, new THREE.LoadingManager());
+}
 export function sharedTexture(file) {
   const wantFull = !(texTier === 'half' || (texTier === 'detail' && /_(rough|normal)$/.test(file)));
   const url = `assets/tex/512/${file}.jpg`;
@@ -21,6 +38,11 @@ export function sharedTexture(file) {
   if (!e) {
     e = { clones: [], loaded: false, full: wantFull ? `assets/tex/${file}.jpg` : null };
     e.base = new THREE.Texture();
+    const [, name, kind] = /^(.*)_(color|normal|rough)$/.exec(file) ?? [];
+    if (holdBack && kind && (kind !== 'color' || LATER.has(name))) {
+      e.base.image = pixel(STAND_IN[kind]); e.base.needsUpdate = true; e.loaded = true;
+      later.push({ url, e }); shared.set(url, e);
+    } else
     decodedImage(url, img => { e.base.image = img; e.base.needsUpdate = true; e.loaded = true; for (const c of e.clones) c.needsUpdate = true; },
       () => { if (e.full) { const f = e.full; e.full = null; decodedImage(f, img => { e.base.image = img; e.loaded = true; e.base.needsUpdate = true; for (const c of e.clones) c.needsUpdate = true; }); } });      // (no half-size copy of this one: take the full one)
     shared.set(url, e);
@@ -40,7 +62,7 @@ export function sharpenTextures(gap = 220) {
     const e = todo.shift(); if (!e) return;
     const url = e.full; e.full = null;
     decodedImage(url, img => {
-      if (e.loaded) { for (const t of [e.base, ...e.clones]) t.dispose(); e.base.image = img; e.base.needsUpdate = true; for (const c of e.clones) c.needsUpdate = true; }
+      if (e.loaded) swap(e, img);
       setTimeout(next, gap);
     }, () => setTimeout(next, gap));
   };

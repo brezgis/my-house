@@ -259,7 +259,7 @@ export function buildHouse(B) {
   const brickBand = (X0, X1, Y0, Y1) => B.pbox('brick', X0, X1, Y0, Y1, 0, F1 - 0.25, { collide: true });
   brickBand(-0.06, W + 0.06, -0.06, 0.5); brickBand(-0.06, 0.5, 0, D); brickBand(W - 0.5, W + 0.06, 0, KIT);
   brickBand(0, P1 + 0.06, D - 0.5, D + 0.06); brickBand(P1 - 0.06, P1 + 0.5, D, BED); brickBand(P1, KX, BED - 0.5, BED + 0.06);
-  brickBand(KX - 0.5, KX + 0.06, KIT, BED); brickBand(KX, W, KIT - 0.5, KIT + 0.06);
+  brickBand(KX - 0.5, KX + 0.06, KIT, BED); brickBand(KX, W - 0.004, KIT - 0.5, KIT + 0.06);      // (its end just inside the porch wall's shakes, not in their plane)
 
   // Upper floor, with the stairwell left open
   // (Floors and ceilings stop just inside the outside walls' inner faces, E in from the outside.
@@ -377,11 +377,12 @@ export function buildHouse(B) {
       const y = ST.Y0 + i * run, top = F1 + (i + 1) * rise;
       B.pbox('fir', ST.X0, ST.X1, y - 0.08, y + run, top - 0.1, top, { grain: 'long' });   // tread, with nosing
       B.pbox('fir', ST.X0, ST.X1, y, y + 0.06, top - rise, top - 0.1, { grain: 'long' });  // riser
-      B.pbox('plaster', ST.X0, ST.X1, y + 0.06, y + run, F1, top - 0.1);                   // closed underneath
+      const e = top - 0.1 > C1 - 0.02 ? 0.004 : 0;                                       // (up beside the opening's fascia: a hair inside its plane)
+      B.pbox('plaster', ST.X0 + e, ST.X1 - e, y + 0.06, y + run, F1, top - 0.1);           // closed underneath
     }
     B.pbox('fir', ST.X0, ST.X1, ST.Y1 - 0.06, ST.Y1, F2 - rise - 0.1, F2 - 0.24, { grain: 'long' });      // the last riser
     B.pbox('fir', ST.X0, ST.X1, ST.Y1 - 0.1, ST.Y1 + 0.02, F2 - 0.26, F2 + 0.005, { grain: 'long' });       // landing nosing
-    B.pbox('plaster', ST.X0, ST.X1, ST.Y1 - run, ST.Y1 - 0.06, F1, F2 - rise - 0.1);
+    B.pbox('plaster', ST.X0 + 0.004, ST.X1 - 0.004, ST.Y1 - run, ST.Y1 - 0.06, F1, F2 - rise - 0.1);
     B.pbox('fir', ST.X0, ST.X1, ST.Y0 - 0.02, ST.Y0 + 0.06, F1, F1 + rise - 0.1, { grain: 'long' });        // first riser sits on the floor
     surfaces.push({ x0: wx(ST.X0), x1: wx(ST.X1), z0: wz(ST.Y1), z1: wz(ST.Y0), h: F1, h2: F2, ramp: true });
     // Open balustrade for the first steps, on the hall side
@@ -471,7 +472,8 @@ export function buildHouse(B) {
     const s0 = F2 + 2.9, s1 = top - 0.6;
     const bay = (ax, c, a, b, n) => {
       const L = (u0, u1, h0, h1, w0, w1, m, o) => ax === 'X' ? B.pbox(m, u0, u1, c + w0, c + w1, h0, h1, o) : B.pbox(m, c + w0, c + w1, u0, u1, h0, h1, o);
-      L(a, b, s0, s0 + 0.14, -0.38, 0.38, 'timber', { grain: 'long' });                 // sill cap
+      const dz = ax === 'X' ? 0.004 : 0;                                                  // (at the corners two caps cross, and their tops lay in one plane)
+      L(a, b, s0 + dz, s0 + 0.14 + dz, -0.38, 0.38, 'timber', { grain: 'long' });       // sill cap
       L(a, b, s1, top - 0.14, -0.22, 0.22, 'timber', { grain: 'long' });                // plate
       L(a, b, s0, s1, -0.01, 0.01, 'screen');
       ax === 'X' ? portal(a, b, c - 0.25, c + 0.25, s0, s1, 'z', 'screen') : portal(c - 0.25, c + 0.25, a, b, s0, s1, 'x', 'screen');

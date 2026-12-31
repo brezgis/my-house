@@ -143,7 +143,8 @@ export function makeSound() {
   // where: 'in' | 'half' | 'out'; light: 0 night .. 1 day; near: distances in feet to things that make noise
   function update(dt, { where, light, near }) {
     if (!started) return;
-    const ease = (el, v) => { if (el) el.volume += ((muted ? 0 : Math.max(0, Math.min(1, v * vol))) - el.volume) * Math.min(1, dt * 2); };
+    // (a player whose loudness is already right is left alone: setting it, six players sixty times a second, was a seventh of the page's own work)
+    const ease = (el, v) => { if (!el) return; const aim = muted ? 0 : Math.max(0, Math.min(1, v * vol)), off = aim - el.volume; if (off === 0) return; el.volume = Math.abs(off) < 0.002 ? aim : el.volume + off * Math.min(1, dt * 2); };
     const inside = (where === 'in' ? 1 : where === 'half' ? 0.55 : 0.22) * (ducked ? 0 : 1);
     if (tube?.player?.setVolume) tube.player.setVolume(muted || ducked ? 0 : 28 * vol);
     ease(music, 0.11 * inside);

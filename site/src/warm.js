@@ -35,8 +35,9 @@ export function makeWarmer({ renderer, scene, camera, range = 60, budget = 2.5 }
     return Math.hypot(dx, dy, dz);
   };
 
-  // Called once a frame, after drawing
-  function update(dt) {
+  // Called once a frame, after drawing. `also`: a second place to make ready for (while the visitor is still looking
+  // down on the island, the hall they will arrive in, which is out of reach from up there)
+  function update(dt, also = null) {
     const t0 = performance.now(), eye = camera.position;
     if ((scanIn -= dt) <= 0) { scanIn = 1; scan(); idle = 0; }
     // shaders for newly arrived things: asked for now, compiled in the background where the browser can
@@ -49,7 +50,7 @@ export function makeWarmer({ renderer, scene, camera, range = 60, budget = 2.5 }
         if (p.__webglTexture && p.__version === t.version) { waiting.delete(t); continue; }      // drawn already
         const img = t.image;
         if (s.decoding || t.version === 0 || !img || img.complete === false || !(img.width > 0 || img.data)) continue;      // still loading
-        const d = far(s.box, eye);
+        const d = also ? Math.min(far(s.box, eye), far(s.box, also)) : far(s.box, eye);
         if (d < s.reach && d < bd) { bd = d; best = t; bestS = s; }
       }
       if (!best) { idle = 20; return; }           // nothing within reach: look again in a third of a second
@@ -62,7 +63,36 @@ export function makeWarmer({ renderer, scene, camera, range = 60, budget = 2.5 }
       renderer.initTexture(best); waiting.delete(best); uploads++;
     }
   }
-  // After the whole scene has been compiled in one go (the first frame), nothing in it is new
-  const settle = () => { scan(); fresh.length = 0; };
-  return { update, settle, get waiting() { return waiting.size; }, get uploads() { return uploads; } };
+  // Behind the threshold, before the first frame: everything the first frame would otherwise do at one stroke (compile
+  // every shader in the house, send every picture in view to the graphics card), done a slice at a time, so that the
+  // threshold's lantern keeps moving. breathe() waits for the next frame; tell(k) says how far along it is, 0 to 1.
+  // All the shaders are asked for first and waited for afterwards: browsers that can compile them side by side then do.
+  async function prepare({ breathe, tell = () => {}, slice = 26 }) {
+    let t0 = performance.now();
+    const rest = async (force = false) => { if (force || performance.now() - t0 > slice) { await breathe(); t0 = performance.now(); } };
+    scan();
+    for (const all = fresh.length || 1; fresh.length;) {
+      batch.children = fresh.splice(0, 24); renderer.compile(batch, camera, scene); batch.children = [];
+      tell(0.3 * (1 - fresh.length / all)); await rest();
+    }
+    const programs = [...(renderer.info.programs ?? [])], parallel = renderer.extensions.has('KHR_parallel_shader_compile'), until = performance.now() + 12000;
+    for (const [i, p] of programs.entries()) {
+      while (parallel && !p.isReady() && performance.now() < until) await rest(true);
+      p.getUniforms();                          // the wait for this one shader, if the browser makes us wait
+      tell(0.3 + 0.7 * (i + 1) / programs.length); await rest();
+    }
+  }
+  // ...and the pictures on everything now marked visible that are in (called with the first view set up, then the hall)
+  async function send({ breathe, slice = 26 }) {
+    let t0 = performance.now(); const todo = new Set();
+    scan();
+    scene.traverseVisible(o => { if (o.isMesh || o.isPoints || o.isSprite) for (const m of [].concat(o.material ?? [])) for (const k of MAPS) if (waiting.has(m[k])) todo.add(m[k]); });
+    for (const t of todo) {
+      const img = t.image; if (t.version === 0 || !img || img.complete === false || !(img.width > 0 || img.data)) continue;
+      if (performance.now() - t0 > slice) { await breathe(); t0 = performance.now(); }
+      if (!props.get(t).__webglTexture) { renderer.initTexture(t); uploads++; }
+      waiting.delete(t);
+    }
+  }
+  return { update, prepare, send, get waiting() { return waiting.size; }, get uploads() { return uploads; } };
 }

@@ -119,10 +119,34 @@
 <link rel="modulepreload" href="src/kit/wood.js">
 <link rel="modulepreload" href="src/photos.js">
 <link rel="modulepreload" href="src/staff/models.js">
-<link rel="modulepreload" href="vendor/three/addons/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="src/robokit/face.js">
 <link rel="modulepreload" href="src/robokit/parts.js">
 <link rel="modulepreload" href="src/robokit/shell.js">
+<link rel="modulepreload" fetchpriority="low" href="src/catalogue.js">
+<link rel="modulepreload" fetchpriority="low" href="src/catalogue/engrave.js">
+<link rel="modulepreload" fetchpriority="low" href="src/catalogue/list.js">
+<link rel="modulepreload" fetchpriority="low" href="src/chess_rules.js">
+<link rel="modulepreload" fetchpriority="low" href="src/drapes.js">
+<link rel="modulepreload" fetchpriority="low" href="src/friends.js">
+<link rel="modulepreload" fetchpriority="low" href="src/hands.js">
+<link rel="modulepreload" fetchpriority="low" href="src/reticle.js">
+<link rel="modulepreload" fetchpriority="low" href="src/robokit/attend.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/agent.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/bubbles.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/drinks.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/gardeners.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/lines.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/nav.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/outdoor.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/robots.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/roomba.js">
+<link rel="modulepreload" fetchpriority="low" href="src/staff/talk.js">
+<link rel="modulepreload" fetchpriority="low" href="src/toys.js">
+<link rel="modulepreload" fetchpriority="low" href="src/tv.js">
+<link rel="modulepreload" fetchpriority="low" href="src/ui.js">
+<link rel="modulepreload" fetchpriority="low" href="src/welcome.js">
+<link rel="modulepreload" fetchpriority="low" href="vendor/three/addons/renderers/CSS3DRenderer.js">
 <!-- /preload -->
 </head>
 <body>
@@ -170,9 +194,41 @@
       <span style="--i:4">Taking the dust sheet off the piano.</span>
       <span style="--i:5">Straightening the pictures, and the robots.</span>
     </div>
-    <p id="loadCount" class="count">Opening the house</p>
+    <p id="loadCount" class="count">The house is being unpacked.</p>
   </div>
 </div>
+<script>
+// How far along the threshold is, from the first moment (ui.js, which used to fill the lantern, is the last thing to
+// arrive). Each part counts what has really been done: the page's own files (the preload list above), the building of the
+// rooms, the photographs of the first view, and the painting. main.js reports the last three with threshold.set(part, k, text).
+window.threshold = (function () {
+  var share = { files: 0.3, build: 0.25, photos: 0.2, paint: 0.25 }, done = { files: 0, build: 0, photos: 0, paint: 0 }, best = 0;
+  var glass = document.getElementById('glassFill'), rule = document.getElementById('ruleFill'), count = document.getElementById('loadCount');
+  function set(part, k, text) {
+    done[part] = Math.max(done[part], Math.min(1, k));
+    var p = 0; for (var q in share) p += share[q] * done[q];
+    best = Math.max(best, p);
+    glass.setAttribute('y', 43 - 20 * best); glass.setAttribute('height', 20 * best);
+    rule.style.strokeDashoffset = 100 - 100 * best;
+    if (text && count.textContent !== text) count.textContent = text;
+  }
+  var links = document.querySelectorAll('link[rel="modulepreload"]'), n = 0;
+  function came() { n++; set('files', n / links.length, done.build ? '' : 'The house is being unpacked, ' + n + ' of ' + links.length + ' boxes so far.'); }
+  for (var i = 0; i < links.length; i++) { links[i].addEventListener('load', came); links[i].addEventListener('error', came); }
+  // If the house cannot be built (no WebGL, a file that would not come), say so. An error on its own is not proof of
+  // that, so it is believed only when nothing has moved for six seconds afterwards and there is still no house.
+  function trouble() {
+    var at = best;
+    setTimeout(function () {
+      if (window.house || best > at) return;
+      document.getElementById('loading').classList.add('failed');
+      count.textContent = 'The house did not open this time. Reload the page to try again.';
+    }, 6000);
+  }
+  addEventListener('error', trouble, true); addEventListener('unhandledrejection', trouble);
+  return { set: set };
+})();
+</script>
 
 <!-- The invitation -->
 <div id="welcome">

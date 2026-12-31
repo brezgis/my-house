@@ -43,8 +43,10 @@ function dissolve(ctx) {
     try { R.render(ctx.scene, ctx.camera); snap.getContext('2d').drawImage(src, 0, 0, snap.width, snap.height); veil.appendChild(snap); } catch { /* no picture: a plain fade from dark */ }
     document.body.appendChild(veil);
     requestAnimationFrame(() => requestAnimationFrame(() => { snap.style.opacity = '0'; }));      // the garden view sinks into the dark...
-    setTimeout(() => { veil.style.opacity = '0'; }, 800);                                         // ...and the hall comes up out of it
-    setTimeout(() => veil.remove(), 3300);
+    const wait = ms => new Promise(ok => setTimeout(ok, ms));
+    Promise.all([wait(800), Promise.race([ctx.finished, wait(4000)])]).then(() => {               // ...and the hall comes up out of it (once its last photographs are in: materials.js)
+      veil.style.opacity = '0'; setTimeout(() => veil.remove(), 2500);
+    });
   }, true);      // capture: this runs before the house steps you inside, so the last outside frame can be kept
 }
 

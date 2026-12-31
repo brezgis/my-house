@@ -174,6 +174,21 @@ float houseShade(vec3 p, vec3 n, float inside) {
   ch = ch.slice(0, re) + '#if defined( HOUSE_LIGHT ) && ( UNROLLED_LOOP_INDEX > 0 )\n\t\tdirectLight.color *= 1.0 - hlIn * uInK.z;\n\t\t#elif defined( HOUSE_LIGHT )\n\t\tif ( ! receiveShadow ) directLight.color *= 1.0 - hlIn;\n\t\t#endif\n\t\t' + ch.slice(re);
   // The lamps (the point lights, the first loop) are shaded in the corners too, a little
   ch = ch.replace('RE_Direct( directLight', '#ifdef HOUSE_LIGHT\n\t\tdirectLight.color *= mix( 1.0, hlAO, uInSh.y );\n\t\t#endif\n\t\tRE_Direct( directLight');
+  // A light that cannot reach the surface is not worked out. A face turned away from the sun gets nothing from it
+  // whatever the shadow map says, yet each of its pixels read the map seventeen times to find that out, and the lamps
+  // that are out were shaded in full. The picture is the same to the last bit; only the work is saved. (Clear-coated
+  // surfaces have a second normal of their own, and are left as they were.)
+  const need = (a, b) => { if (!ch.includes(a)) console.warn('lighting: three has changed, not found:', a); ch = ch.replaceAll(a, b); };
+  need('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', 'directLight.color *= ( directLight.visible && receiveShadow && HL_FACES ) ? getShadow( directionalShadowMap');
+  need('RE_Direct( directLight, geometryPosition', 'if ( HL_REACHES ) RE_Direct( directLight, geometryPosition');
+  ch = `#if defined( HOUSE_LIGHT ) && ! defined( USE_CLEARCOAT )
+\t#define HL_FACES ( dot( geometryNormal, directLight.direction ) > 0.0 )
+\t#define HL_REACHES ( HL_FACES && ( directLight.color.r > 0.0 || directLight.color.g > 0.0 || directLight.color.b > 0.0 ) )
+#else
+\t#define HL_FACES true
+\t#define HL_REACHES true
+#endif
+` + ch;
   THREE.ShaderChunk.lights_fragment_begin = ch;
 }
 // A material that should be lit as if outdoors wherever it is (window glass)

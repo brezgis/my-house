@@ -84,7 +84,7 @@ function tris(list, color) {           // [[x,y,z]x3, ...] -> a coloured geometr
 }
 
 export function moreCreatures(kit, K) {
-  const { ctx, day, cam, scene, mesh, glb, ground, blocked, dist, dist3, add, feet, plant } = kit, r = rng(4242);
+  const { ctx, day, cam, scene, mesh, glb, ground, breath, blocked, dist, dist3, add, feet, plant } = kit, r = rng(4242);
   const hour = () => day.hour ?? 12;
   const daytime = () => day.light > 0.35;
   const dusky = () => { const h = hour(); return (h >= 16.5 && h < 22) || (h >= 5.5 && h < 8); };          // dusk into the evening, and dawn
@@ -183,7 +183,7 @@ export function moreCreatures(kit, K) {
         // wings that open in flight (one instanced mesh, two per bird, hinged on the back)
         const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.09, 0, 0, -0.08, 0.36, 0, -0.1, 0, 0, 0.09, 0.36, 0, -0.1, 0.3, 0, 0.03], 3)); wg.computeVertexNormals(); wg.translate(0, 0.16, 0.02);
         wingI = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9, side: THREE.DoubleSide }), N * 2); wingI.frustumCulled = false; wingI.userData.creature = true; wingI.userData.wing = true; scene.add(wingI);
-        for (let i = 0; i < N; i++) { const [x, z] = spot(), y = ground(x, z, 2); B.push({ x, y, z, yaw: r() * TAU, pitch: 0, mode: 'peck', t0: 0, until: 0, ax: x, ay: y, az: z, bx: x, by: y, bz: z, T: 1, hops: 0, s: 1 }); }
+        for (let i = 0; i < N; i++) { if (i % 3 === 2) await breath(); const [x, z] = spot(), y = ground(x, z, 2); B.push({ x, y, z, yaw: r() * TAU, pitch: 0, mode: 'peck', t0: 0, until: 0, ax: x, ay: y, az: z, bx: x, by: y, bz: z, T: 1, hops: 0, s: 1 }); }
         scene.add(inst);
       },
       show: on => { inst.visible = wingI.visible = on; },
@@ -454,7 +454,7 @@ export function moreCreatures(kit, K) {
     add({
       name: 'heron', x: hx0, z: hz0, load: 110, live: 90, when: () => { const h = hour(); return h >= 5 && h < 10.5; },
       init: async () => {
-        for (let i = 0; i <= 16; i++) { const [x, z] = pondAt(A0 - 0.4 + i * 0.05, S0); floor[i] = ground(x, z, POND.y - 0.05, POND.y - depthAt(x, z)); }
+        for (let i = 0; i <= 16; i++) { if (i % 3 === 2) await breath(); const [x, z] = pondAt(A0 - 0.4 + i * 0.05, S0); floor[i] = ground(x, z, POND.y - 0.05, POND.y - depthAt(x, z)); }
         const body = await mesh('v_heron'); fp = feet(body.geometry); o = new THREE.Group(); o.add(body); wings = wingPair(6.0, 1.3, 0x8a9096, 0x2a2c30, [0, 2.2, -0.1]); o.add(wings);
         const [x, y, z] = spotAt(a); o.position.set(x, y, z); o.rotation.y = a + Math.PI; plant(o, fp, y); scene.add(o); fl = new Flight(o);
       },

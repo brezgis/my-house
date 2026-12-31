@@ -58,27 +58,48 @@ export function creatureKit(ctx) {
   // (the island's own lawn, drawn by main.js, runs on under the pond at 0.03 ft: it is left out, and is the fallback height)
   const solid = n => n.isMesh && !n.isInstancedMesh && !n.isSkinnedMesh && !n.userData.creature && n.userData.cat !== 'island' && n.visible !== false &&
     !(Array.isArray(n.material) ? n.material : [n.material]).some(m => m.alphaTest > 0 || m.transparent || m.depthWrite === false);
+  // The garden is a few very large meshes, and three's own raycast turns every triangle of them into objects to try it:
+  // several milliseconds for one ray. So the triangles that touch the box a ray stays in are picked out first with plain
+  // arithmetic on the arrays, and only those few are tried. (Faces seen from behind do not count unless both sides are drawn, as in raycast.)
+  const inv = new THREE.Matrix4(), near = new THREE.Box3(), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), at = new THREE.Vector3();
+  const probe = (n, region, best) => {                    // the nearest hit of `ray` on n, or best if that is nearer
+    const g = n.geometry, pos = g.attributes.position; if (!pos) return best;
+    if (!g.boundingBox) g.computeBoundingBox();
+    if (!box.copy(g.boundingBox).applyMatrix4(n.matrixWorld).intersectsBox(region)) return best;
+    if (Array.isArray(n.material) || n.matrixWorld.determinant() < 0 || !pos.array || pos.isInterleavedBufferAttribute || pos.normalized || g.morphAttributes.position) {      // (anything out of the ordinary goes the long way)
+      hits.length = 0; n.raycast(ray, hits); for (const h of hits) best = Math.min(best, h.distance); return best;
+    }
+    near.copy(region).applyMatrix4(inv.copy(n.matrixWorld).invert());
+    const { x: x0, y: y0, z: z0 } = near.min, { x: x1, y: y1, z: z1 } = near.max, P = pos.array, I = g.index?.array, S = n.material.side, from = Math.max(0, g.drawRange.start), end = Math.min(I ? I.length : pos.count, g.drawRange.start + g.drawRange.count);
+    for (let i = from; i + 2 < end; i += 3) {
+      const a = (I ? I[i] : i) * 3, b = (I ? I[i + 1] : i + 1) * 3, c = (I ? I[i + 2] : i + 2) * 3, ax = P[a], bx = P[b], cx = P[c];
+      if ((ax < x0 && bx < x0 && cx < x0) || (ax > x1 && bx > x1 && cx > x1)) continue;
+      const az = P[a + 2], bz = P[b + 2], cz = P[c + 2]; if ((az < z0 && bz < z0 && cz < z0) || (az > z1 && bz > z1 && cz > z1)) continue;
+      const ay = P[a + 1], by = P[b + 1], cy = P[c + 1]; if ((ay < y0 && by < y0 && cy < y0) || (ay > y1 && by > y1 && cy > y1)) continue;
+      va.set(ax, ay, az).applyMatrix4(n.matrixWorld); vb.set(bx, by, bz).applyMatrix4(n.matrixWorld); vc.set(cx, cy, cz).applyMatrix4(n.matrixWorld);
+      if (!(S === THREE.BackSide ? ray.ray.intersectTriangle(vc, vb, va, true, at) : ray.ray.intersectTriangle(va, vb, vc, S !== THREE.DoubleSide, at))) continue;
+      const d = at.distanceTo(ray.ray.origin); if (d <= ray.far && d < best) best = d;
+    }
+    return best;
+  };
+  const region = new THREE.Box3(), tip = new THREE.Vector3();
+  const shoot = () => {                                     // the distance along `ray` to the first solid thing, or Infinity
+    region.makeEmpty().expandByPoint(ray.ray.origin).expandByPoint(ray.ray.at(ray.far, tip)).expandByScalar(0.001);
+    let best = Infinity; scene.updateMatrixWorld();
+    scene.traverse(n => { if (solid(n)) best = probe(n, region, best); });
+    return best;
+  };
   const ground = (x, z, top = 3, fallback = 0.03) => {      // (0.03: the island's lawn, drawn by main.js)
-    ray.ray.origin.set(x, top, z); ray.far = top + 3; let best = -Infinity;
-    scene.updateMatrixWorld();
-    scene.traverse(n => {
-      if (!solid(n)) return;
-      const g = n.geometry; if (!g.boundingBox) g.computeBoundingBox();
-      box.copy(g.boundingBox).applyMatrix4(n.matrixWorld);
-      if (x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z || box.min.y > top) return;
-      hits.length = 0; n.raycast(ray, hits);
-      for (const h of hits) if (h.point.y > best && h.point.y <= top) best = h.point.y;
-    });
-    return best > -50 ? best : fallback;
+    ray.ray.origin.set(x, top, z); ray.far = top + 3; const y = top - shoot();
+    return y > -50 ? y : fallback;
   };
   // the same for a ray in any direction (a trunk's side, a branch): distance to the first solid thing, or Infinity
   const cast = (ox, oy, oz, dx, dy, dz, far = 20) => {
-    ray.ray.origin.set(ox, oy, oz); ray.ray.direction.set(dx, dy, dz).normalize(); ray.far = far; let best = Infinity;
-    scene.updateMatrixWorld();
-    scene.traverse(n => { if (!solid(n)) return; hits.length = 0; n.raycast(ray, hits); for (const h of hits) best = Math.min(best, h.distance); });
+    ray.ray.origin.set(ox, oy, oz); ray.ray.direction.set(dx, dy, dz).normalize(); ray.far = far; const best = shoot();
     ray.ray.direction.set(0, -1, 0);
     return best;
   };
+  const breath = () => new Promise(ok => requestAnimationFrame(() => ok()));      // (an animal that measures many spots as it arrives does a few a frame)
   // inside the footprint of something low the visitor bumps into (a bed, a bench, a pot)?
   const blocked = (x, z, pad = 0.15, below = 1.0) => ctx.colliders.some(c => c.y0 < below && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
   const dist = (x, z) => Math.hypot(cam.x - x, cam.z - z);
@@ -97,7 +118,8 @@ export function creatureKit(ctx) {
         const d = dist(c.x, c.z), want = c.when ? c.when() : true;
         if (!c.loaded && !c.loading && (all || (want && d < (c.load ?? 150)))) {
           c.loading = true;
-          c.init().then(() => { c.loaded = true; }).catch(e => { console.warn('creature', c.name, e?.message ?? e); });
+          // (kept out of sight for a moment once made, so that the warmer, warm.js, has asked for its shaders before it is first drawn)
+          c.init().then(() => { c.show?.(false); return new Promise(ok => setTimeout(ok, 1500)); }).then(() => { c.loaded = true; }).catch(e => { console.warn('creature', c.name, e?.message ?? e); });
         }
         const on = c.loaded && want && (all || d < (c.live ?? 100));
         if (on !== c.on) { c.on = on; c.show?.(on); }
@@ -125,7 +147,7 @@ export function creatureKit(ctx) {
     for (let i = 0; i < pts.length; i += 3) { const v = e[1] * pts[i] + e[5] * pts[i + 1] + e[9] * pts[i + 2]; if (v < lo) lo = v; }
     o.position.y = y + lift - lo;
   };
-  const kit = { ctx, day, cam, scene, glb, mesh, ground, cast, blocked, dist, dist3, add, crew, feet, plant, central };
+  const kit = { ctx, day, cam, scene, glb, mesh, ground, cast, breath, blocked, dist, dist3, add, crew, feet, plant, central };
   if (typeof window !== 'undefined') { window.__creatures = crew; window.__creatureKit = kit; }      // for tests (gardentest.html?creatures=1)
   return kit;
 }

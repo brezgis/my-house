@@ -37,34 +37,31 @@ const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } ca
 
 // ---- The threshold -----------------------------------------------------------------
 const loading = $('loading'), glass = $('glassFill'), ruleFill = $('ruleFill'), count = $('loadCount');
-let shown = 0, opened = false;
-function setProgress(p, done, total) {
-  shown = Math.max(shown, Math.min(1, p));
-  const h = 20 * shown;                                             // the lantern's glass fills from the bottom
+let opened = false;
+function setProgress(p) {                                            // (until the house is up, index.html's own script fills the lantern: window.threshold)
+  const h = 20 * Math.max(0, Math.min(1, p));                        // the lantern's glass fills from the bottom
   glass.setAttribute('y', 43 - h); glass.setAttribute('height', h);
-  ruleFill.style.strokeDashoffset = 100 - shown * 100;
-  if (total) count.textContent = `${done} of ${total} things brought in`;
+  ruleFill.style.strokeDashoffset = 100 - 100 * Math.min(1, p);
 }
 function open() {
   if (opened) return; opened = true;
   setProgress(1);
   if (instant) { loading.remove(); html.classList.add('ui-open'); return; }
   loading.classList.add('lit'); count.textContent = 'Come in';
-  setTimeout(() => { loading.classList.add('gone'); html.classList.add('ui-open'); }, 650);
-  setTimeout(() => loading.remove(), 1700);
+  setTimeout(() => { loading.classList.add('gone'); html.classList.add('ui-open'); }, 350);      // (long enough to see the lamp come up)
+  setTimeout(() => loading.remove(), 1400);
 }
 if (!H) {                                                           // main.js did not run: say so plainly
   loading.classList.add('failed');
   count.textContent = 'The house did not open this time. Reload the page to try again.';
 } else if (Q.has('uiload')) {
-  setProgress(Number(Q.get('uiload')) || 0, Math.round(140 * (Number(Q.get('uiload')) || 0)), 140);
+  setProgress(Number(Q.get('uiload')) || 0);
 } else {
   const M = THREE.DefaultLoadingManager;
   const chain = (k, f) => { const prev = M[k]; M[k] = (...a) => { try { prev?.(...a); } finally { f(...a); } }; };
   let after = false;                                                 // models that keep arriving after the door opens
   chain('onProgress', (url, done, total) => {
-    if (!opened) setProgress(done / total, done, total);
-    else { after = true; const t = $('trickle'); t.classList.toggle('on', done < total); t.style.setProperty('--p', `${Math.round(100 * done / total)}%`); }
+    if (opened) { after = true; const t = $('trickle'); t.classList.toggle('on', done < total); t.style.setProperty('--p', `${Math.round(100 * done / total)}%`); }
   });
   chain('onLoad', () => { if (after) $('trickle').classList.remove('on'); });
   const check = () => { if (body.classList.contains('ready')) open(); };

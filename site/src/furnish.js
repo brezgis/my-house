@@ -33,6 +33,7 @@ export function furnishStart(B, house = {}) {
   const { lamps, seats, candles, models, extras, books, steam } = kit;
   return { kit, lamps, seats, candles, models, extras, books, steam, hinged: kit.hinged, taps: kit.taps, spots: kit.spots, drapery: kit.drapery };
 }
+export const ROOM_STEPS = 18;      // how many times furnishSteps yields: seventeen rooms and the curtains (for the threshold's count)
 export function* furnishSteps(kit, house = {}) {
   for (const room of [living, hall, dining, coffee_bar, kitchen, office, upstairs_hall, our_bedroom, library, guest_room, little_bedroom, dressing_room, bath, sleeping_porch, back_porch, back_hall, trinkets]) { room(kit); yield room; }
   // Curtains at every window: full length where the wall runs to the floor, sill length otherwise.

@@ -6,13 +6,17 @@
 
 Without it the browser finds the modules a level at a time: main.js names twenty, those name thirty more, and so on
 five deep, each level a round trip to the server before the next can be asked for. Listed in the page, every module
-the start-up imports is asked for at once. (Modules loaded later with import() are left out: nothing waits for them.)
-The same file is in the house, the town and the lab.
+the start-up imports is asked for at once. The modules main.js brings in with import() (the staff, the toys, the
+interface) and what those import in turn come last and at low priority: the threshold waits for them too, but the
+building must not. (The town and the lab have this file as it was before that was added.)
 """
 import os, re, sys
 
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'site')
 IMP = re.compile(r"""^\s*import\s+(?:[^'"]*?from\s+)?['"]([^'"]+)['"]""", re.M)
+
+
+DYN = re.compile(r"""\bimport\(\s*['"]([^'"]+)['"]\s*\)""")
 
 
 def modules():
@@ -26,12 +30,19 @@ def modules():
         for spec in IMP.findall(open(f).read()):
             g = res(f, spec)
             if g not in depth and os.path.exists(g): depth[g] = depth[f] + 1; q.append(g)
+    first = set(depth); q = [res(root, spec) for spec in DYN.findall(open(root).read())]; later = {}
+    while q:
+        g = q.pop(0)
+        if g in depth or g in later or not os.path.exists(g): continue
+        later[g] = 1; q += [res(g, spec) for spec in IMP.findall(open(g).read())]
     # deepest first is not needed: the browser takes them all at once; listed by depth, then name, so the diff stays calm
-    return [os.path.relpath(f, os.path.normpath(SITE)) for f in sorted(depth, key=lambda f: (depth[f], f)) if f != root]
+    rel = lambda f: os.path.relpath(f, os.path.normpath(SITE))
+    return list(dict.fromkeys(rel(f) for f in sorted(depth, key=lambda f: (depth[f], f)) if f != root)), sorted({rel(f) for f in later} - {rel(f) for f in first})
 
 
 def block():
-    return '<!-- preload: tools/preload.py writes this list -->\n' + ''.join(f'<link rel="modulepreload" href="{m}">\n' for m in modules()) + '<!-- /preload -->\n'
+    first, later = modules()
+    return '<!-- preload: tools/preload.py writes this list -->\n' + ''.join(f'<link rel="modulepreload" href="{m}">\n' for m in first) + ''.join(f'<link rel="modulepreload" fetchpriority="low" href="{m}">\n' for m in later) + '<!-- /preload -->\n'
 
 
 def main():
