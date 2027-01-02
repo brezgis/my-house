@@ -1,5 +1,5 @@
-<!doctype html><meta charset="utf-8"><title>staff test</title>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+<!doctype html><html data-world="house"><meta charset="utf-8"><title>staff test</title>
+<script type="importmap">{ "imports": { "three": "../engine/vendor/three/three.module.min.js", "three/addons/": "../engine/vendor/three/addons/", "shared/": "../engine/src/" } }
 </script>
 <style>body { font: 13px/1.4 ui-monospace, monospace; margin: 16px; } pre { white-space: pre-wrap; }</style>
 <pre id="out">running</pre>
@@ -11,7 +11,8 @@
 // found inside a wall or a piece of furniture.  ?mins=6  ?seed=7  ?hour=15
 //   ?manners   the visitor walks every hall, through each ground-floor doorway, up the stairs
 //              and along the upstairs hall, then straight at each robot, twice over. She is
-//              stopped by the robots' bodies as in the house (walk.js pushes her out of them).
+//              stopped by the robots' bodies as in the house (walk.js: she stops a step short of
+//              each, and their boxes hold her).
 //              Reports time robots stood idle in a hall, a doorway or at the stair, how close
 //              they came to her, and whether she was held up.  ?seed=7  &tr=30,45 traces the
 //              robots near her between those seconds (and ?watch, in the main test, a robot fetching)
@@ -19,13 +20,13 @@
 //              food in hand (the label), out of doors and on the stair (declined), and shut
 //              in the office with the doors closed (he apologises, the crumbs go)
 import * as THREE from 'three';
-import { Builder } from './src/builder.js';
+import { Builder } from 'shared/builder.js';
 import { buildHouse } from './src/house.js';
 import { furnish } from './src/furnish.js';
 import { makeMaterials } from './src/materials.js';
 import { bringToLife } from './src/life.js';
 import { plantGarden, TREES } from './src/garden.js';
-import { makeTrees } from './src/trees.js';
+import { makeTrees } from 'shared/trees.js';
 
 const Q = new URLSearchParams(location.search), out = document.getElementById('out');
 const errors = [];
@@ -57,6 +58,25 @@ async function poses() {
   }
   r.render(sc, cam);
 }
+// The soft bodies the real walker has (walk.js bodies): coming up to someone, her speed towards them eases off to
+// nothing at their r, as one does; across or away she walks as she likes. pressing: the one she is still walking into.
+// w: the walker; v: the velocity she wants (ft/s); returns the one she may have.
+function softWalk(w, vx, vz, dt) {
+  const lo = w.pos.y + 1.4, hi = w.pos.y + 5.7;
+  let press = null;
+  for (const b of w.bodies) {
+    if (b.off || b.y1 <= lo || b.y0 >= hi) continue;
+    const dx = b.x - w.pos.x, dz = b.z - w.pos.z, d = Math.hypot(dx, dz);
+    if (d > b.r + 4 || d < 1e-3) continue;
+    const ux = dx / d, uz = dz / d, toward = vx * ux + vz * uz, may = Math.max(0, d - b.r) * 3;
+    if (toward <= may) continue;
+    vx -= ux * (toward - may); vz -= uz * (toward - may);
+    if (d - b.r < 0.35 && toward > 1.5) press = b;
+  }
+  w.pressT = press && press === w.pressing ? w.pressT + dt : 0; w.pressing = press;
+  return [vx, vz];
+}
+
 async function runTest() {
 const B = new Builder(), house = buildHouse(B), items = furnish(B, house), garden = plantGarden(B, items);
 const renderer = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') });
@@ -69,7 +89,8 @@ let last = -1, stable = 0;
 for (let i = 0; i < 160 && stable < 8; i++) { await sleep(250); const n = scene.children.length + B.colliders.length; stable = n === last ? stable + 1 : 0; last = n; }
 
 const { hireStaff } = await import('./src/staff.js');
-const walker = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, seated: null };
+const walker = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, seated: null, bodies: [], pressing: null, pressT: 0 };
+const standStill = () => { walker.pressing = null; walker.pressT = 0; };      // (as walk.js: not walking, not pressing)
 const day = { light: 1, night: 0, hour: Number(Q.get('hour') ?? 10) };
 const ctx = { THREE, scene, camera, renderer, materials, house, items, garden, colliders: B.colliders, interact: life.interact, animated: life.animated, loadModel: life.loadModel, sound: null, day, walker, mode: 'walk', headless: true, seed: Number(Q.get('seed') ?? 7) };
 const staff = hireStaff(ctx), H = staff.H, nav = staff.nav;
@@ -93,29 +114,41 @@ function walk(dt, t) {
   if (!outside && t > T * 0.45) { outside = true; path = null; walker.pos.set(2, 0.05, 30); dwellUntil = t + 10; }
   if (outside) {
     if (!path) {
-      if (t < dwellUntil) { walker.yaw += Math.sin(t * 0.37) * dt * 0.4; return; }
+      if (t < dwellUntil) { standStill(); walker.yaw += Math.sin(t * 0.37) * dt * 0.4; return; }
       const s = gardenStops[gs++ % gardenStops.length]; path = H.out.path(0, walker.pos.x, walker.pos.z, 0, s.x, s.z, 0.8); pi = 1;
       if (!path) { dwellUntil = t + 5; return; }
     }
-    const p = path[pi]; if (!p) { path = null; dwellUntil = t + 15 + rnd() * 15; return; }
-    const dx = p.x - walker.pos.x, dz = p.z - walker.pos.z, L = Math.hypot(dx, dz), stepL = 4.5 * dt;
+    const p = path[pi]; if (!p) { path = null; standStill(); dwellUntil = t + 15 + rnd() * 15; return; }
+    const dx = p.x - walker.pos.x, dz = p.z - walker.pos.z, L = Math.hypot(dx, dz);
     walker.yaw = Math.atan2(-dx, -dz);
-    if (L < stepL) { walker.pos.x = p.x; walker.pos.z = p.z; pi++; } else { walker.pos.x += dx / L * stepL; walker.pos.z += dz / L * stepL; }
+    if (!stepOn(p, dx, dz, L, dt, t)) path = null;
     walker.pos.y = 0.05; return;
   }
   if (!path) {
-    if (t < dwellUntil) { walker.yaw += Math.sin(t * 0.37) * dt * 0.4; return; }
+    if (t < dwellUntil) { standStill(); walker.yaw += Math.sin(t * 0.37) * dt * 0.4; return; }
     const s = stations[st++ % stations.length], f0 = nav.floorOf(walker.pos.y + 0.5);
     path = nav.path(f0, walker.pos.x, walker.pos.z, s.f, s.x, s.z, 1, true); pi = 1;
     if (!path) { dwellUntil = t + 5; return; }
   }
-  const p = path[pi]; if (!p) { path = null; dwellUntil = t + 15 + rnd() * 15; return; }
-  const dx = p.x - walker.pos.x, dz = p.z - walker.pos.z, L = Math.hypot(dx, dz), stepL = 4.5 * dt;
+  const p = path[pi]; if (!p) { path = null; standStill(); dwellUntil = t + 15 + rnd() * 15; return; }
+  const dx = p.x - walker.pos.x, dz = p.z - walker.pos.z, L = Math.hypot(dx, dz);
   for (const d of house.doors) if (!d.fixed && !d.isOpen && Math.hypot(d.cx - walker.pos.x, d.cz - walker.pos.z) < 2.5) { d.isOpen = true; d.stop.off = true; }
   walker.yaw = Math.atan2(-dx, -dz);
-  if (L < stepL) { walker.pos.x = p.x; walker.pos.z = p.z; pi++; } else { walker.pos.x += dx / L * stepL; walker.pos.z += dz / L * stepL; }
+  if (!stepOn(p, dx, dz, L, dt, t)) { path = null; dwellUntil = t + 2; return; }
   const stairs = p.f !== nav.floorOf(walker.pos.y + 0.5) || (path[pi - 1] && path[pi - 1].f !== p.f);
   walker.pos.y = stairs ? (nav.stair && walker.pos.z < nav.stair.zHi ? nav.FLOORS[1] : nav.floorY(0, walker.pos.x, walker.pos.z)) : nav.FLOORS[p.f];
+}
+
+// One step along her path at 4.5 ft/s, stopping short of anybody in it (softWalk). Held up there for 8 s, she gives
+// the leg up (false). M.soft: seconds stopped short, and how many times she gave up.
+function stepOn(p, dx, dz, L, dt, t) {
+  const stepL = 4.5 * dt;
+  if (L < 1e-3) { walker.pos.x = p.x; walker.pos.z = p.z; pi++; standStill(); return true; }
+  const [vx, vz] = softWalk(walker, dx / L * 4.5, dz / L * 4.5, dt), held = Math.hypot(vx, vz) < 4.5 - 1e-6;
+  if (!held && L < stepL) { walker.pos.x = p.x; walker.pos.z = p.z; pi++; }
+  else { walker.pos.x += vx * dt; walker.pos.z += vz * dt; }
+  if (held && (vx * dx + vz * dz) / L < 1) { M.soft.t += dt; M.soft.cur += dt; if (M.soft.cur > 8) { M.soft.cur = 0; M.soft.gaveUp++; return false; } } else M.soft.cur = 0;
+  return true;
 }
 
 const DT = 1 / 20;
@@ -123,7 +156,7 @@ const who = [...H.robots, ...H.gardeners, H.roomba];
 const stats = new Map(who.map(a => [a, { dist: 0, px: a.x, pz: a.z, tasks: new Map(), bad: 0 }]));
 let violations = 0, ordered = 0, nextTalk = 25, choosing = null;
 const firstBad = [];
-const M = { ghostD: [], engagedFrames: 0, facingOk: 0, stillOk: 0, hostD: [], othersClose: 0, othersFrames: 0, doorBlock: 0, engageStart: new Map() };
+const M = { soft: { t: 0, cur: 0, gaveUp: 0 }, ghostD: [], engagedFrames: 0, facingOk: 0, stillOk: 0, hostD: [], othersClose: 0, othersFrames: 0, doorBlock: 0, engageStart: new Map() };
 for (let t = 0; t < T; t += DT) {
   if (t > T * 0.78) { day.hour = 22.5; day.light = 0.1; day.night = 0.9; }
   walk(DT, t); look();
@@ -181,7 +214,7 @@ lines.push(`cast cost: ${JSON.stringify(staff.cost())}`);
 lines.push(`ATTENTION while speaking with the guest (after the first 1.5 s): facing her ${pct(M.facingOk, M.engagedFrames)}, holding still ${pct(M.stillOk, M.engagedFrames)} of ${M.engagedFrames} frames`);
 lines.push(`DISTANCE: host while hosting median ${med(M.hostD).toFixed(1)} ft, under 4 ft ${pct(M.hostD.filter(d => d < 4).length, M.hostD.length)}; other robots within 5 ft of her ${pct(M.othersClose, M.othersFrames)}`);
 lines.push(`DISTANCE outdoors: gardener host median ${med(M.ghostD).toFixed(1)} ft, under 4 ft ${pct(M.ghostD.filter(d => d < 4).length, M.ghostD.length)}`);
-lines.push(`BODIES: frames the visitor's centre was inside a robot's collider (she walks blind, the robot must glide aside): ${M.inBody ?? 0}; glides ${H.events.glides ?? 0}`);
+lines.push(`BODIES: frames the visitor's centre was inside a robot's collider (she stops a step short of them, as walk.js has her: 0 expected): ${M.inBody ?? 0}; stopped short of one ${M.soft.t.toFixed(1)} s, gave a leg up ${M.soft.gaveUp} times; asides ${H.events.asides ?? 0}`);
 if (M.trace) lines.push(M.trace.join('\n'));
 lines.push(`DOORWAYS: frames a robot stood idle within 1.5 ft of a door: ${M.doorBlock} ${[...(M.doorWho ?? [])].slice(0, 6).join(' ')}`);
 lines.push(`INSIDE-COLLIDER SAMPLES: ${violations}`);
@@ -361,8 +394,11 @@ function manners({ staff, H, nav, house, walker, camera, day }) {
         for (const d of house.doors) if (!d.fixed && !d.isOpen && Math.hypot(d.cx - walker.pos.x, d.cz - walker.pos.z) < 2.5) { d.isOpen = true; d.stop.off = true; }
         if (L > 0.01) walker.yaw = Math.atan2(-dx, -dz);
         const ox = walker.pos.x, oz = walker.pos.z, stairs = p.f !== fOf() || (path[pi - 1] && path[pi - 1].f !== p.f);
-        let nx = L < 0.01 ? p.x : ox + dx / L * stepL, nz = L < 0.01 ? p.z : oz + dz / L * stepL;
-        // the robots' bodies push her out, as walk.js does
+        // she slows and stops a step short of anybody in her way (walk.js bodies)...
+        const [vx, vz] = L < 0.01 ? [0, 0] : softWalk(walker, dx / L * stepL / DT, dz / L * stepL / DT, DT);
+        if (L < 0.01) { walker.pressing = null; walker.pressT = 0; }
+        let nx = L < 0.01 ? p.x : ox + vx * DT, nz = L < 0.01 ? p.z : oz + vz * DT;
+        // ...and the robots' bodies push her out, as walk.js does
         const fy = walker.pos.y;
         for (const b of H.ctx.colliders) {
           if (!b.staff || b.y0 > fy + 5.5 || b.y1 < fy + 0.3) continue;
@@ -390,7 +426,7 @@ function manners({ staff, H, nav, house, walker, camera, day }) {
         } else if (M.cur > 0) { if (M.cur >= 1) M.ep.push([M.cur, M.curWho]); M.cur = 0; }
         if (legT > 60) { path = null; M.skipped++; }
       }
-    } else walker.yaw += Math.sin(t * 0.37) * DT * 0.4;
+    } else { walker.pressing = null; walker.pressT = 0; walker.yaw += Math.sin(t * 0.37) * DT * 0.4; }
     look();
     staff.step(DT);
     const v = H.visitor;

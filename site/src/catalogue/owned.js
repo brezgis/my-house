@@ -10,12 +10,14 @@
 //
 // Test hook: ?own=a,b grants those for this page only (nothing is saved); ?own=none starts with nothing.
 
+import { local } from 'shared/engine/store.js';
+
 const KEY = 'catalogue';
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('own') : null;
 let state = { owned: [], places: {} };
-try { if (Q === null) { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && Array.isArray(s.owned)) state = { owned: s.owned, places: s.places ?? {}, left: s.left ?? {} }; } } catch { /* a private window: this visit only */ }
+try { if (Q === null) { const s = JSON.parse(local.getItem(KEY) ?? 'null'); if (s && Array.isArray(s.owned)) state = { owned: s.owned, places: s.places ?? {}, left: s.left ?? {} }; } } catch { /* a private window: this visit only */ }
 if (Q && Q !== 'none') state.owned = Q.split(',');
-const save = () => { if (Q !== null) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* this visit only */ } };
+const save = () => { if (Q !== null) return; try { local.setItem(KEY, JSON.stringify(state)); } catch { /* this visit only */ } };
 const heard = [];
 
 export const owns = id => state.owned.includes(id);

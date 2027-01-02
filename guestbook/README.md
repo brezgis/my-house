@@ -8,13 +8,8 @@ It is two Python files using only the standard library: `guestbook.py` (the serv
 commands) and `screens.py` (cleaning, and what holds a note back). There is no pip and no database server;
 notes are kept in SQLite.
 
-Nothing here is deployed. These are the steps for samovar, to be done when Anna says so.
-
-**Where things live.** The house and the recursite are static sites on GitHub Pages. They cannot run a program
-or keep a database, so the service lives on its own subdomain on samovar: **guestbook.brezgis.com**. The PAGES
-live where they always have: the mailbox is part of house.brezgis.com, and the guestbook page is
-**recursite.brezgis.com/guestbook/**. Both pages talk to the SERVICE at **guestbook.brezgis.com** from the
-visitor's browser.
+The house and the recursite are static sites. They cannot run a program or keep a database, so the service runs
+on its own, and both pages talk to it from the visitor's browser.
 
 ## Who a "sender" is
 
@@ -185,226 +180,42 @@ The 68 tests cover:
 
 The `Proof*` classes are the security review's proof scripts made into tests.
 
-## Deploying on samovar (Ubuntu 24.04, nginx, certbot, Python 3.12)
+## Running it
 
-Point a DNS A record (and AAAA, if samovar has IPv6) for **guestbook.brezgis.com** at samovar, then:
+    python3 guestbook.py serve
 
-1. **A user, the code, the settings.**
+It needs Python 3.12 and a reverse proxy in front of it that ends HTTPS. Whoever runs it should see to this:
+- the service listens on localhost only, and runs as a user of its own with no other rights;
+- the database, the salt and the settings can be read by that user alone;
+- the proxy sets `X-Real-IP` itself, passes on only `/notes`, `/notes/<id>/report` and `/health`, limits the size
+  of a body and the time it may take, and writes no address to its logs.
 
-       sudo useradd --system --home /var/lib/guestbook --shell /usr/sbin/nologin guestbook
-       sudo install -d -o root -g root -m 755 /opt/guestbook
-       sudo install -o root -g root -m 644 guestbook.py screens.py /opt/guestbook/
-       sudo install -o root -g guestbook -m 640 /dev/null /etc/guestbook.env
-       sudoedit /etc/guestbook.env
-
-   with these lines in `/etc/guestbook.env`:
-
-       GB_HOST=127.0.0.1
-       GB_PORT=8790
-       GB_DB=/var/lib/guestbook/notes.db
-       GB_SALT=/var/lib/guestbook/salt
-       GB_ORIGINS=https://house.brezgis.com,https://recursite.brezgis.com
-       GB_PLACES=house,recursite
-       GB_MODE=instant
-       GB_NOTIFY_LOG=/var/lib/guestbook/new.log
-
-   (Leave out the last line to keep the notifier off.)
-
-2. **The service**: `/etc/systemd/system/guestbook.service`
-
-       [Unit]
-       Description=Guest book for Anna's House and the recursite
-       After=network.target
-
-       [Service]
-       User=guestbook
-       Group=guestbook
-       EnvironmentFile=/etc/guestbook.env
-       ExecStart=/usr/bin/python3 /opt/guestbook/guestbook.py serve
-       StateDirectory=guestbook
-       StateDirectoryMode=0700
-       UMask=0077
-       Restart=on-failure
-       NoNewPrivileges=yes
-       CapabilityBoundingSet=
-       AmbientCapabilities=
-       ProtectSystem=strict
-       ReadWritePaths=/var/lib/guestbook
-       ProtectHome=yes
-       PrivateTmp=yes
-       PrivateDevices=yes
-       PrivateUsers=yes
-       ProtectKernelTunables=yes
-       ProtectKernelModules=yes
-       ProtectKernelLogs=yes
-       ProtectControlGroups=yes
-       ProtectHostname=yes
-       ProtectClock=yes
-       ProtectProc=invisible
-       ProcSubset=pid
-       RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-       IPAddressDeny=any
-       IPAddressAllow=localhost
-       RestrictNamespaces=yes
-       RestrictRealtime=yes
-       RestrictSUIDSGID=yes
-       RemoveIPC=yes
-       LockPersonality=yes
-       MemoryDenyWriteExecute=yes
-       SystemCallArchitectures=native
-       SystemCallFilter=@system-service
-       SystemCallErrorNumber=EPERM
-       MemoryMax=128M
-       TasksMax=96
-
-       [Install]
-       WantedBy=multi-user.target
-
-   - `systemd-analyze verify` accepts this unit.
-   - The service was run and took a note under `SystemCallFilter=@system-service`, `MemoryDenyWriteExecute`,
-     `IPAddressDeny=any`/`IPAddressAllow=localhost` and `ProtectSystem=strict`. That run was a transient unit
-     in a user manager, which cannot apply every option.
-   - If the service will not start on samovar, `journalctl -u guestbook` names the option. `PrivateUsers=` and
-     `ProtectProc=` are the likeliest to need removing on an unusual kernel.
-
-   Then:
-
-       sudo systemctl daemon-reload
-       sudo systemctl enable --now guestbook
-       curl -s http://127.0.0.1:8790/health                   # {"ok": true}
-       sudo systemctl status guestbook --no-pager             # "guest book listening on 127.0.0.1:8790, instant (GB_MODE=instant)"
-
-3. **The certificate, without letting certbot rewrite nginx.** Write both server blocks by hand (step 4) and
-   get the certificate with certbot's **webroot** method, so that certbot never edits them.
-   - First, only the port-80 block from step 4 is enabled. It answers the ACME challenge from
-     `/var/www/letsencrypt`.
-
-         sudo install -d -m 755 /var/www/letsencrypt
-         sudo nginx -t && sudo systemctl reload nginx
-         sudo certbot certonly --webroot -w /var/www/letsencrypt -d guestbook.brezgis.com \
-              --deploy-hook "systemctl reload nginx"
-
-   - Renewals then run the same way with no edits to nginx (`sudo certbot renew --dry-run` checks).
-
-4. **nginx**: `/etc/nginx/sites-available/guestbook`. No log on samovar may hold a guest-book visitor's
-   address, so:
-   - both server blocks for this name log with an address-free format, and paths are logged as fixed labels;
-   - this server's errors go nowhere.
-
-   What that loses: nginx's own error messages for this site (upstream failures, timeouts). The service's own
-   log (`journalctl -u guestbook`) still says what went wrong, without addresses. Global nginx errors (bad
-   config at reload) still go to the main error log.
-
-       # --- in the http context (this file is included inside http {} on Ubuntu) ---
-       # nginx's own limits key on the address. The app keys IPv6 on the /64 itself;
-       # these are a coarse first line.
-       limit_req_zone  $binary_remote_addr zone=guestbook:1m rate=30r/m;
-       limit_conn_zone $binary_remote_addr zone=guestbook_conn:1m;
-       map $uri $guestbook_path {
-           /notes                        /notes;
-           ~^/notes/[A-Za-z0-9_-]+/report$ /notes/*/report;
-           /health                       /health;
-           ~^/\.well-known/acme-challenge/ /acme;
-           default                       other;
-       }
-       log_format guestbook_noip '$time_iso8601 $request_method $guestbook_path $status $body_bytes_sent';
-
-       server {
-           listen 80;
-           listen [::]:80;
-           server_name guestbook.brezgis.com;
-           server_tokens off;
-           access_log /var/log/nginx/guestbook.access.log guestbook_noip;
-           error_log /dev/null crit;
-           location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
-           location / { return 301 https://guestbook.brezgis.com$request_uri; }
-       }
-
-       server {
-           listen 443 ssl http2;            # (nginx 1.24 on Ubuntu 24.04; from 1.25 this is written `listen 443 ssl;` plus `http2 on;`)
-           listen [::]:443 ssl http2;
-           server_name guestbook.brezgis.com;
-           server_tokens off;
-           ssl_certificate     /etc/letsencrypt/live/guestbook.brezgis.com/fullchain.pem;
-           ssl_certificate_key /etc/letsencrypt/live/guestbook.brezgis.com/privkey.pem;
-           add_header Strict-Transport-Security "max-age=31536000" always;
-           access_log /var/log/nginx/guestbook.access.log guestbook_noip;
-           error_log /dev/null crit;
-           client_max_body_size 4k;
-           client_body_timeout 10s;
-           client_header_timeout 10s;
-           send_timeout 15s;
-           limit_conn guestbook_conn 10;
-           location = /health { proxy_pass http://127.0.0.1:8790; }
-           location ~ "^/notes(/[A-Za-z0-9_-]{8}/report)?$" {      # quoted: nginx needs quotes round a pattern with braces
-               limit_req zone=guestbook burst=20 nodelay;
-               proxy_pass http://127.0.0.1:8790;
-               proxy_http_version 1.1;
-               proxy_set_header Connection "";
-               proxy_set_header Host $host;
-               proxy_set_header X-Real-IP $remote_addr;
-               proxy_connect_timeout 3s;
-               proxy_send_timeout 15s;
-               proxy_read_timeout 15s;
-               proxy_request_buffering on;      # nginx reads the whole (small) body before the app sees anything
-               proxy_buffering on;
-           }
-           location / { return 404; }
-       }
-
-   For step 3, enable it with only the first `server` block present (or the second one commented out). Once the
-   certificate exists, add the second and reload:
-
-       sudo ln -s /etc/nginx/sites-available/guestbook /etc/nginx/sites-enabled/
-       sudo nginx -t && sudo systemctl reload nginx
-       curl -s https://guestbook.brezgis.com/health
-       sudo tail -2 /var/log/nginx/guestbook.access.log        # e.g. "2027-01-01T12:00:00+00:00 GET /health 200 12": no address
-
-   Also check that nothing else logs the address. If the main `nginx.conf` has a default `access_log` at the http
-   level, it is overridden by the lines above for this site. Other sites keep their own.
-
-5. **Open the doors.**
-   - In the house, set this in `site/src/guestbook.js`:
-
-         export const GUESTBOOK_URL = 'https://guestbook.brezgis.com';
-
-   - In the recursite, set it in the one constant at the top of the script in `guestbook/index.html` (the
-     recursite keeps each page's script inline):
-
-         const GUESTBOOK_URL = 'https://guestbook.brezgis.com';
-
-   - Publish each as usual.
-
-   Until these are set, the mailbox in the garden still opens and says the guest book is not open yet. The
-   recursite page says the guestbook is temporarily out of order.
+Each page has one constant, `GUESTBOOK_URL`, that says where the service is. In the house it is in
+`site/src/guestbook.js`. While it is empty, the mailbox still opens and says that the guest book is not open yet.
 
 ## The kill switch: instant or review
 
-    sudo sed -i 's/^GB_MODE=.*/GB_MODE=review/' /etc/guestbook.env && sudo systemctl restart guestbook     # every note waits for you
-    sudo sed -i 's/^GB_MODE=.*/GB_MODE=instant/' /etc/guestbook.env && sudo systemctl restart guestbook    # notes appear at once again
-
-`gb mode` (below) says which it is in and why. If the flood breaker has tripped, it says so. `gb breaker reset`
-lets notes flow again without a restart.
+With `GB_MODE=review` every note waits. With `GB_MODE=instant` notes appear at once. `mode` (below) says which it
+is in and why. If the flood breaker has tripped, it says so. `breaker reset` lets notes flow again without a restart.
 
 ## Reading the post (moderation)
 
-Run these on samovar as the service's user, with the same settings:
+Each of these is `python3 guestbook.py` followed by the command, run with the same settings as the service:
 
-    alias gb='sudo -u guestbook env $(sudo cat /etc/guestbook.env | xargs) python3 /opt/guestbook/guestbook.py'
-    gb mode                    # instant or review, and why
-    gb held                    # what is waiting for you, oldest first, with the reason (link, words, allowance, breaker, ...)
-    gb recent 20               # the latest published notes, with place and anything the screens noticed
-    gb show 12                 # one note in full, with any reports (12, or its public id)
-    gb approve 12 13           # publish held notes; reports can no longer hide them
-    gb reject 14               # keep a held note out of sight (kept, never shown)
-    gb hide 15                 # take a published note down at once;  gb unhide 15  puts it back (and protects it)
-    gb delete 14               # remove a note for good
-    gb reports                 # reported notes, with reasons ("flag only" marks reports that could not hide anything)
-    gb block 3fa9c2d1          # refuse a sender (the 8 characters after "from" in held/recent/show), for up to 30 days
-    gb unblock 3fa9c2d1;  gb blocks
-    gb breaker                 # has the flood breaker tripped?   gb breaker reset   lets notes flow again
-    gb list --place recursite  # what is public from one door;  --all  for everything
-    gb export > notes.json     # the public notes as JSON;  export --all  for everything (never hashes)
+    mode                    # instant or review, and why
+    held                    # what is waiting for you, oldest first, with the reason (link, words, allowance, breaker, ...)
+    recent 20               # the latest published notes, with place and anything the screens noticed
+    show 12                 # one note in full, with any reports (12, or its public id)
+    approve 12 13           # publish held notes; reports can no longer hide them
+    reject 14               # keep a held note out of sight (kept, never shown)
+    hide 15                 # take a published note down at once;  unhide 15  puts it back (and protects it)
+    delete 14               # remove a note for good
+    reports                 # reported notes, with reasons ("flag only" marks reports that could not hide anything)
+    block 3fa9c2d1          # refuse a sender (the 8 characters after "from" in held/recent/show), for up to 30 days
+    unblock 3fa9c2d1;  blocks
+    breaker                 # has the flood breaker tripped?   breaker reset   lets notes flow again
+    list --place recursite  # what is public from one door;  --all  for everything
+    export > notes.json     # the public notes as JSON;  export --all  for everything (never hashes)
 
 ## Hearing about new notes (optional, off by default)
 
@@ -413,15 +224,10 @@ Run these on samovar as the service's user, with the same settings:
   - every report and automatic hide;
   - the breaker tripping and resetting.
 
-  Each line has a number, a place and a name, never an address. Follow it with:
+  Each line has a number, a place and a name, never an address.
 
-      sudo tail -f /var/lib/guestbook/new.log
-
-- **A daily digest.** `gb digest` prints what came in over the last 24 hours (`--hours N` for another span).
-  It prints nothing at all when there is nothing new, which suits cron: cron mails a command's output only when
-  there is some, if samovar has local mail. Add it with `sudo crontab -u guestbook -e`:
-
-      0 8 * * *  env $(cat /etc/guestbook.env | xargs) python3 /opt/guestbook/guestbook.py digest
+- **A daily digest.** `digest` prints what came in over the last 24 hours (`--hours N` for another span). It prints
+  nothing at all when there is nothing new, which suits cron.
 
 There is no email-sending code and no third-party service. Nothing is enabled until you set it up.
 
@@ -450,7 +256,7 @@ There is no email-sending code and no third-party service. Nothing is enabled un
     fragments, and table and column names from the `COLUMNS` list at start-up).
   - Checked with `grep -n "execute(f" guestbook.py`.
 - **Oversized bodies, smuggling, slow clients.**
-  - nginx caps bodies at 4 KB and buffers them, times out headers and bodies, and limits connections.
+  - The proxy should cap and buffer bodies, and time out slow ones.
   - The app checks `Content-Length` again, closes the connection after every refused request (so an unread
     body can never be read as the next request), cuts silent connections after 5 s and every connection after
     20 s in all, and turns away more than 64 at once.
@@ -458,19 +264,18 @@ There is no email-sending code and no third-party service. Nothing is enabled un
 - **Path tricks.** No files are served. The service answers exactly `/notes`, `/notes/<8 characters>/report`
   and `/health`; anything else is 404.
 - **Privacy.**
-  - No address is stored or logged, by the app or by nginx.
+  - The app neither stores nor logs an address, and the proxy should be set up the same way.
   - Hashes use a monthly key that is thrown away, and are erased after 30 days whether or not anyone posts.
   - `X-Real-IP` is trusted only from 127.0.0.1.
   - No cookies, no tracking, no third parties.
 - **Logs.**
   - The request log has printable ASCII only (no terminal-escape tricks), no addresses and no bodies.
   - Errors are one quiet line; http.server's own errors and tracebacks are replaced.
-- **The process.** It runs as the unprivileged `guestbook` user with the hardened unit above. The database,
-  WAL, salt and log are mode 600 in a 700 directory.
+- **The process.** It needs no rights beyond its own folder. The database, WAL, salt and log are mode 600.
 
 ## Backups
 
-    gb backup /var/lib/guestbook/notes-$(date +%F).db      # a consistent copy, mode 600, safe while it runs
+    python3 guestbook.py backup notes-copy.db      # a consistent copy, mode 600, safe while it runs
 
 - **By default the copy holds no sender hashes, no hash keys and no blocks.** It cannot be matched to anyone,
   and it can be kept anywhere you would keep the notes themselves.
@@ -479,7 +284,7 @@ There is no email-sending code and no third-party service. Nothing is enabled un
   need backing up.
 - To restore:
   1. stop the service;
-  2. put the copy back as `notes.db` (owner `guestbook`, mode 600);
+  2. put the copy back as `notes.db` (mode 600);
   3. start the service.
 
 ## Trying it on another machine

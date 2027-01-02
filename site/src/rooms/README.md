@@ -63,7 +63,7 @@ exposed bright, so keep fabrics and paints mid-toned.
 - Nothing may share a plane with a wall, floor or another piece (it flickers). Leave 0.02 ft.
 - Budget: the whole furnished house should stay under about 1.2 million triangles; prefer
   light models, and build small clutter from a few boxes or cylinders rather than new models.
-- Test with `tools/shot.sh` (see its header) and look at the picture before trusting it.
+- Test with `engine/tools/shot.py` (see its header) and look at the picture before trusting it.
 
 ## The furniture kit in detail (src/kit/)
 

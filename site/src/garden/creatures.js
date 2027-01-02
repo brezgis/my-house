@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // (the animals load on a manager of their own: the threshold, main.js, waits on the default one, and should not wait for them)
 const AWAY = new THREE.LoadingManager();
-import { rng, cardMaterials, atlasTexture, cellUV } from './cards.js';
+import { rng, cardMaterials, atlasTexture, cellUV } from 'shared/grounds/cards.js';
 import { at as pondAt, sAt as pondS } from './pond_shape.js';
 
 export const FT = 3.28084;
@@ -32,7 +32,7 @@ export function creatureKit(ctx) {
   const files = new Map(), meshes = new Map(), crew = [];
   // a prepared animal (glTF, metres, facing +z, feet at y = 0), fetched once
   const glb = id => {
-    if (!files.has(id)) files.set(id, new Promise((ok, bad) => loader.load(`assets/models/${id}/${id}.glb`, g => {
+    if (!files.has(id)) files.set(id, new Promise((ok, bad) => loader.load(`../site/assets/models/${id}/${id}.glb`, g => {
       g.scene.traverse(n => { if (n.isMesh) { n.castShadow = false; n.receiveShadow = true; n.userData.creature = true; } }); ok(g);
     }, undefined, bad)));
     return files.get(id);

@@ -14,9 +14,9 @@
 // lies hidden underneath; it could go).
 
 import * as THREE from 'three';
-import { PAINT } from './tools.js';
+import { PAINT } from 'shared/grounds/tools.js';
 import { ownPlants } from './little_library.js';
-import { rng } from './cards.js';
+import { rng } from 'shared/grounds/cards.js';
 
 const CX = 1.885;                                    // the walk's middle (the front door's)
 const Z0 = 15.45, Z1 = 72.0;                         // the foot of the porch steps; the end of the apron outside the gate

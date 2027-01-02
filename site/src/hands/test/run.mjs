@@ -2,15 +2,15 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { aimAny, aimSpot, clearSpot, raySoup, dropSoup, headroom, feel } from '../place.js';
-import { makeBookIndex } from '../aim.js';
+import { makeBookIndex } from '../../../../engine/src/books/aim.js';
 import { contentFor, bookKey } from '../bookcontent.js';
-import { QUOTES } from '../quotes.js';
+import { QUOTES } from '../../../../engine/src/books/quotes.js';
 import { NOTES } from '../notes.js';
 import { makeShell, MENU, tokenize, parse, plural } from '../shell.js';
 import { THINGS, SNACKS } from '../things.js';
 const here = new URL('.', import.meta.url);
 const { colliders, surfaces } = JSON.parse(readFileSync(new URL('fixture.json', here)));
-const books = JSON.parse(readFileSync(new URL('../../../assets/books.json', here)));
+const books = JSON.parse(readFileSync(new URL('../../../../engine/assets/books.json', here)));
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ', name); };
 const unit = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
 

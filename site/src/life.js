@@ -3,13 +3,16 @@
 // steam off a cup, koi, bees, the swing, sitting down.
 
 import * as THREE from 'three';
-import { makeFlames, makeCandleFlame, NOISE } from './flame.js';
-import { firewoodMaterials, ashMaterial, ashBed, Heap } from './kit/firewood.js';
+import { makeFlames, makeCandleFlame, NOISE } from 'shared/flame.js';
+import { firewoodMaterials, ashMaterial, ashBed, Heap } from 'shared/kit/firewood.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { shuffle } from './shuffle.js';
-import { dressed, lateTexture } from './engine/load.js';
+import { shuffle } from 'shared/engine/shuffle.js';
+import { dressed, lateTexture } from 'shared/engine/load.js';
+import { makeSheets, layOut, artFit, bleed } from 'shared/sheets.js';
+import { artUrl } from 'shared/engine/art.js';      // where a picture's scan is: the world's own, or one kept for all four
 import { setupTaps } from './taps.js';
+import { local } from 'shared/engine/store.js';
 
 const FT = 3.28084;
 // Labels and pictures lie a hair in front of what they are printed on or framed in; drawn a touch
@@ -199,12 +202,12 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
   // (a picture hung on its own: its texture is made at once, and its photo fetched once the place's own are in, materials.js dressed)
   const late = (url, ready) => lateTexture(texLoader, url, ready);
 
-  // ---- Books: real ones. Every spine is printed with a title from assets/books.json ----
+  // ---- Books: real ones. Every spine is printed with a title from engine/assets/books.json ----
   // Spines are drawn into a few shared sheets (512 to a sheet), and each sheet's
   // books are one mesh, so two thousand books cost a handful of draw calls.
   (async () => {
     let list = [];
-    try { list = await (await fetch('assets/books.json')).json(); } catch { /* shelves stay bare */ }
+    try { list = await (await fetch('../engine/assets/books.json')).json(); } catch { /* shelves stay bare */ }
     if (!list.length) return;
     const r = rng(1906), CW = 32, CH = 256, SIZE = 2048, COLS = SIZE / CW, PER = COLS * (SIZE / CH);
     const pools = { small: [], medium: [], large: [], folio: [] };
@@ -267,10 +270,12 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
         g.fillStyle = '#e9e2d0'; g.fillRect(SIZE - 8, SH - 8, 8, 8);
       });
       const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xb4b0a8, roughness: 0.85, envMapIntensity: 0.1 });
+      const meshes = [];
       for (const [z, list] of geos) {        // one mesh per room, so shelves in rooms out of sight cost nothing
         const mesh = new THREE.Mesh(mergeGeometries(list), mat);
-        mesh.castShadow = mesh.receiveShadow = true; mesh.userData.cat = 'books'; scene.add(mesh); track(mesh, z);
+        mesh.castShadow = mesh.receiveShadow = true; mesh.userData.cat = 'books'; scene.add(mesh); track(mesh, z); meshes.push(mesh);
       }
+      if (vis && meshes.length) manage(meshes, tex);      // (whole within 18 ft, so the titles at a shelf are as sharp as ever)
     }
     onChange();
   })();
@@ -280,6 +285,9 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
   // finish and drawn as one mesh each, instead of a texture and a draw call apiece.
   let chalk = null;
   const sheets = new Map(), art = new Map();
+  const maxTex = Math.min(8192, renderer.capabilities.maxTextureSize);      // no sheet larger than the GPU takes
+  // The graphics card's memory: each sheet whole when near, in smaller copies from further off (engine/src/sheets.js)
+  const { manage, redrawn, shown: sheetsShown } = makeSheets({ renderer, camera, vis, quality });
   // A lit screen: black glass that shows its picture by its own light. The eye opens up after dark
   // (lighting.js, exposure), which would bleach a white page, so the glow is held level on screen.
   const screenMats = [];
@@ -317,7 +325,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
       mesh = new THREE.Mesh(new THREE.PlaneGeometry(e.w, e.d), new THREE.MeshStandardMaterial({ map, color: 0xb0aaa0, roughness: 1, envMapIntensity: 0.08 }));
       mesh.rotation.x = -Math.PI / 2; mesh.receiveShadow = true;
     } else {
-      map = e.canvas ? canvas(e.canvas === 'chalk' ? 1300 : 900, e.canvas === 'chalk' ? 766 : e.canvas === 'imac' ? 680 : 540, DRAW[e.canvas]) : late(`assets/art/${e.file}.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; });
+      map = e.canvas ? canvas(e.canvas === 'chalk' ? 1300 : 900, e.canvas === 'chalk' ? 766 : e.canvas === 'imac' ? 680 : 540, DRAW[e.canvas]) : late(artUrl(e.file), t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; });
       if (!e.canvas) map.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.MeshStandardMaterial({ map, roughness: e.canvas === 'chalk' ? 0.95 : 0.6, envMapIntensity: 0.15 });
       e.map = map;      // kept so that a screen can be redrawn (hands.js)
@@ -330,23 +338,15 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
     track(mesh, zoneAt(e.x, e.y, e.z, Math.max(e.w ?? 0.5, e.h ?? 0, e.d ?? 0) / 2));
     if (e.canvas === 'chalk') {
       chalk = { mesh, tex: map, canvas: map.image, ctx: map.image.getContext('2d') };
-      try { const saved = localStorage.getItem('chalkboard3'); if (saved) { const img = new Image(); img.onload = () => { chalk.ctx.drawImage(img, 0, 0); map.needsUpdate = true; }; img.src = saved; } } catch { /* private window */ }
+      try { const saved = local.getItem('chalkboard3'); if (saved) { const img = new Image(); img.onload = () => { chalk.ctx.drawImage(img, 0, 0); map.needsUpdate = true; }; img.src = saved; } } catch { /* private window */ }
     }
   }
 
   // Shelf packing, tallest first, 3 px of margin; returns the sheets' meshes' geometry and texture
   function packSheet(list) {
-    list.sort((a, b) => b.c.height - a.c.height);
-    const area = list.reduce((a, it) => a + (it.c.width + 6) * (it.c.height + 6), 0);
-    const SW = Math.max(...list.map(it => it.c.width + 6), Math.ceil(Math.sqrt(area * 1.1) / 4) * 4);
-    let x = 0, y = 0, rowH = 0;
-    for (const it of list) { const w = it.c.width + 6, h = it.c.height + 6; if (x + w > SW) { x = 0; y += rowH; rowH = 0; } it.px = x + 3; it.py = y + 3; x += w; rowH = Math.max(rowH, h); }
-    const SH = Math.ceil((y + rowH) / 4) * 4;
+    const { SW, SH } = layOut(list, maxTex);
     const tex = canvas(SW, SH, g => {
-      for (const it of list) {               // each picture with its edge pixels smeared into the margin, so mipmaps do not bleed
-        for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) g.drawImage(it.c, it.px + dx, it.py + dy);
-        g.drawImage(it.c, it.px, it.py);
-      }
+      for (const it of list) { g.drawImage(it.c, it.px, it.py); bleed(g, it.c, it.px, it.py); }      // each picture, and its edge pixels drawn out into the margin, so mipmaps do not bleed
     });
     const geos = list.map(({ e, c, px, py, w, h, rug }) => {
       const geo = rug ? new THREE.PlaneGeometry(w, h) : signGeo({ ...e, w, h }), uv = geo.attributes.uv, cw = c.width, ch = c.height;
@@ -378,7 +378,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
     const { geo, tex } = packSheet(list);
     const mat = kind === 'rug' ? new THREE.MeshStandardMaterial({ map: tex, color: 0xb0aaa0, roughness: 1, envMapIntensity: 0.08 }) : new THREE.MeshStandardMaterial({ map: tex, roughness: Number(rough), envMapIntensity: 0.15, ...DECAL });
     const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;      // or the sun and moon reach it through the roof (pale labels shone at night)
-    mesh.userData.cat = kind === 'rug' ? 'rugs' : 'extras'; scene.add(mesh); track(mesh, zone);
+    mesh.userData.cat = kind === 'rug' ? 'rugs' : 'extras'; scene.add(mesh); track(mesh, zone); manage(mesh, tex, zone);
     for (const it of list) if (it.rug) it.c.width = it.c.height = 0;      // the rugs' own canvases are no longer needed
     // A label whose picture arrives later (the family photographs, photos.js) is drawn again when it has
     const late = list.filter(it => !it.rug && it.e?.draw?.late);
@@ -386,16 +386,14 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
       const sg = tex.image.getContext('2d');
       for (const it of late) {
         const g = it.c.getContext('2d'); g.clearRect(0, 0, it.c.width, it.c.height); it.e.draw(g, it.c.width, it.c.height);
-        for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [0, 0]]) sg.drawImage(it.c, it.px + dx, it.py + dy);
+        sg.clearRect(it.px, it.py, it.c.width, it.c.height); sg.drawImage(it.c, it.px, it.py); bleed(sg, it.c, it.px, it.py);
       }
-      tex.needsUpdate = true; onChange?.();
+      redrawn(tex); onChange?.();
     }).catch(() => {});
   }
   // Paintings: one sheet per room (no taller than the GPU allows), made when its pictures have loaded
-  // On the lighter tiers the pictures are held a little smaller (they are a quarter of all texture memory at full size)
-  const artScale = quality.tex === 'half' ? 0.55 : quality.tex === 'detail' ? 0.72 : 1;
-  const artSize = img => { if (artScale === 1) return img; const c = document.createElement('canvas'); c.width = Math.round(img.width * artScale); c.height = Math.round(img.height * artScale); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c; };
-  const imgLoader = new THREE.ImageLoader(lazy), maxTex = Math.min(8192, renderer.capabilities.maxTextureSize);
+  const artSize = artFit(quality);      // (sheets.js)
+  const imgLoader = new THREE.ImageLoader(lazy);
   // Each picture is fetched once (however many walls hang it), nearest the visitor first and six at a time, and only once
   // the house's own photos are in (materials.js dressed): every room's paintings used to be asked for all at once at
   // start-up, and took the bandwidth the house itself was waiting for.
@@ -415,11 +413,11 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
       for (let i = 0; i < picQueue.length; i++) for (const e of picQueue[i].at) { const d = Math.hypot(e.x - c.x, e.z - c.z) + Math.abs(e.y - c.y) * 3; if (d < bd) { bd = d; bi = i; } }
       const [job] = picQueue.splice(bi, 1); picLoading++;
       const done = img => { picLoading--; pictures.get(job.file).job = null; job.ok(img); pumpPictures(); };
-      imgLoader.load(`assets/art/${job.file}.jpg`, done, undefined, () => done(null));
+      imgLoader.load(artUrl(job.file), done, undefined, () => done(null));
     }
   }
   for (const [zone, list] of art) {
-    Promise.all(list.map(e => picture(e).then(img => img && { e, c: artSize(img), w: e.w, h: e.h }))).then(items => {
+    Promise.all(list.map(e => picture(e).then(img => img && { e, c: artSize(img, e), w: e.w, h: e.h }))).then(items => {
       items = items.filter(Boolean);
       const groups = [[]]; let h = 0;
       let px = 0; for (const it of items.sort((a, b) => b.c.height - a.c.height)) { const a = (it.c.width + 6) * (it.c.height + 6); if ((h + it.c.height > maxTex * 0.9 || px + a > SHEET_PX * 0.8) && groups.at(-1).length) { groups.push([]); h = 0; px = 0; } groups.at(-1).push(it); h += it.c.height / 2; px += a; }      // (no sheet over SHEET_PX: above)
@@ -427,7 +425,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
         if (!g.length) continue;
         const { geo, tex } = packSheet(g);
         const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, color: 0xd6d1c8, roughness: 0.95, envMapIntensity: 0.15, ...DECAL }));      // matt, and a little under white, so pale drawings do not glare in afternoon light
-        mesh.receiveShadow = true; mesh.userData.cat = 'extras'; scene.add(mesh); track(mesh, zone);
+        mesh.receiveShadow = true; mesh.userData.cat = 'extras'; scene.add(mesh); track(mesh, zone); manage(mesh, tex, zone);
       }
     });
   }
@@ -460,11 +458,12 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
       t.o.visible = on && (!t.test || t.test());
     }
     placeHandles();
+    sheetsShown(all);
   }
   const SMALL_NEAR = 34 * (quality.reach ?? 1);                 // clutter further off than this is not drawn
 
   const loader = new GLTFLoader(lazy), cache = new Map(), ready = new Map();
-  const load = id => { if (!cache.has(id)) cache.set(id, new Promise((ok, bad) => loader.load(`assets/models/${id}/${id}.gltf`, g => ok(g.scene), undefined, bad))); return cache.get(id); };
+  const load = id => { if (!cache.has(id)) cache.set(id, new Promise((ok, bad) => loader.load(`../site/assets/models/${id}/${id}.gltf`, g => ok(g.scene), undefined, bad))); return cache.get(id); };
   // One prepared copy per model (and per indoor/outdoor tuning): meshes merged by material.
   const prepared = (id, outdoor) => {
     const key = id + (outdoor ? '|out' : '|in');
@@ -581,15 +580,20 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
     handleMesh.castShadow = handleMesh.receiveShadow = true; handleMesh.frustumCulled = false; handleMesh.userData.cat = 'doors'; scene.add(handleMesh);
   }
   const hm = new THREE.Matrix4();
+  let handleSig = '';
   function placeHandles() {                 // the handles of the doors being drawn, where their doors are now
     if (!handleMesh) return;
+    let sig = '';
+    for (const h of handles) sig += h.g.visible ? `${h.g.rotation.y.toFixed(4)}|` : '0|';
+    if (sig === handleSig) return;
+    handleSig = sig;
     let n = 0;
     for (const h of handles) { if (!h.g.visible) continue; h.g.updateMatrix(); handleMesh.setMatrixAt(n++, hm.multiplyMatrices(h.g.matrix, h.at)); }
     handleMesh.count = n; handleMesh.instanceMatrix.needsUpdate = true;
   }
 
   // ---- Candles --------------------------------------------------------------------------------
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('candles') ?? '[]'); } catch { return []; } })();
+  const saved = (() => { try { return JSON.parse(local.getItem('candles') ?? '[]'); } catch { return []; } })();
   // A flame is one small card that turns to face the eye, drawn by a shader (flame.js): a teardrop with a
   // blue foot and a pale heart, whose tip leans and wanders. (It was a stretched yellow ball that pulsed.)
   const candleT = { value: 0 }, flameGeo = new THREE.PlaneGeometry(0.14, 0.24).translate(0, 0.108, 0), flameMat = makeCandleFlame(THREE, candleT);
@@ -600,7 +604,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
     track(flame, zoneAt(c.x, c.y, c.z, 0.2), () => c.lit);
     const set = lit => { c.lit = lit; flame.visible = lit; lamp.power = lit ? 0.42 : 0; };
     set(saved.includes(i));
-    interact.push({ x: c.x, y: c.y, z: c.z, reach: 6.5, label: () => (c.lit ? 'blow out the candle' : 'light the candle'), act: () => { set(!c.lit); try { localStorage.setItem('candles', JSON.stringify(candles.map((k, j) => (k.lit ? j : -1)).filter(j => j >= 0))); } catch { /* private window */ } } });
+    interact.push({ x: c.x, y: c.y, z: c.z, reach: 6.5, label: () => (c.lit ? 'blow out the candle' : 'light the candle'), act: () => { set(!c.lit); try { local.setItem('candles', JSON.stringify(candles.map((k, j) => (k.lit ? j : -1)).filter(j => j >= 0))); } catch { /* private window */ } } });
   });
 
   // ---- The fire ---------------------------------------------------------------------------------
@@ -671,7 +675,7 @@ void main() {
           aPos.setXYZ(n, s.x + 0.05 * Math.sin(t * 1.3 + i * 2), s.y + u * 0.95, s.z + 0.05 * Math.cos(t * 1.1 + i)); aScale.setX(n, 0.16 + u * 0.3); aAlpha.setX(n, 0.42 * Math.sin(Math.PI * u)); n++;
         }
       }
-      geo.instanceCount = n; puffs.visible = n > 0; aPos.needsUpdate = aScale.needsUpdate = aAlpha.needsUpdate = true;
+      const was = geo.instanceCount; geo.instanceCount = n; puffs.visible = n > 0; if (n > 0 || was > 0) aPos.needsUpdate = aScale.needsUpdate = aAlpha.needsUpdate = true;
     });
   }
 
@@ -715,13 +719,14 @@ void main() {
       if (c.off || c.y1 - c.y0 < 5.5) continue;
       if (it.x > c.x0 - 0.45 && it.x < c.x1 + 0.45 && it.z > c.z0 - 0.45 && it.z < c.z1 + 0.45) continue;
       if (eye.x > c.x0 - 0.1 && eye.x < c.x1 + 0.1 && eye.z > c.z0 - 0.1 && eye.z < c.z1 + 0.1) continue;
-      let t0 = 0, t1 = 0.97, hit = true;
-      for (const [o, d, lo, hi] of [[eye.x, dx, c.x0, c.x1], [eye.z, dz, c.z0, c.z1], [eye.y, dy, c.y0, c.y1]]) {
-        if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) { hit = false; break; } continue; }
-        let a = (lo - o) / d, b = (hi - o) / d; if (a > b) [a, b] = [b, a];
-        t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) { hit = false; break; }
-      }
-      if (hit) return true;
+      let t0 = 0, t1 = 0.97;
+      if (Math.abs(dx) < 1e-6) { if (eye.x < c.x0 || eye.x > c.x1) continue; }
+      else { let a = (c.x0 - eye.x) / dx, b = (c.x1 - eye.x) / dx; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) continue; }
+      if (Math.abs(dz) < 1e-6) { if (eye.z < c.z0 || eye.z > c.z1) continue; }
+      else { let a = (c.z0 - eye.z) / dz, b = (c.z1 - eye.z) / dz; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) continue; }
+      if (Math.abs(dy) < 1e-6) { if (eye.y < c.y0 || eye.y > c.y1) continue; }
+      else { let a = (c.y0 - eye.y) / dy, b = (c.y1 - eye.y) / dy; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) continue; }
+      return true;
     }
     return false;
   }
@@ -756,7 +761,7 @@ void main() {
     for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,255,255,${0.012 + Math.random() * 0.02})`; ctx.beginPath(); ctx.ellipse(Math.random() * c.width, Math.random() * c.height, 80 + Math.random() * 240, 20 + Math.random() * 60, Math.random() * 3, 0, 7); ctx.fill(); }
     tex.needsUpdate = true; chalkSave();
   }
-  function chalkSave() { try { localStorage.setItem('chalkboard3', chalk.canvas.toDataURL('image/jpeg', 0.7)); } catch { /* too big or private */ } }
+  function chalkSave() { try { local.setItem('chalkboard3', chalk.canvas.toDataURL('image/jpeg', 0.7)); } catch { /* too big or private */ } }
 
   setupTaps({ scene, camera, materials, taps: items.taps, interact, animated, track, zoneAt });      // the taps run (taps.js)
   return { update: (t, dt = 0.016) => { for (const f of animated) f(t, dt); }, cull: cullModels, track, zoneAt, pending: () => left, target, interact, animated, get chalk() { return chalk; }, chalkStroke, chalkWipe, chalkSave,

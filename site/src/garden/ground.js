@@ -6,9 +6,9 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from './cards.js';
-import { paintHedge } from './paint.js';
-import { sharedTexture } from '../materials.js';        // one copy of each photo, shared with the house
+import { rng } from 'shared/grounds/cards.js';
+import { paintHedge } from 'shared/grounds/paint.js';
+import { sharedTexture } from 'shared/textures.js';        // one copy of each photo, shared with the house
 
 const SETS = {
   //          texture      feet/tile  tint       height  rough

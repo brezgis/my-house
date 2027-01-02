@@ -3,7 +3,7 @@
 //
 // Each guest is a body (bodies.js) moved by the staff's own path-follower (staff/nav.js
 // Mover, on the staff's walkable plan when the staff are in, or one of our own), a
-// speech bubble (staff/bubbles.js) and a small state machine, stepped every frame
+// speech bubble (shared/robokit/bubbles.js) and a small state machine, stepped every frame
 // without allocating:
 //
 //   coming -> porch (glides up to the front door, knocks, opens it, comes in)
@@ -26,10 +26,10 @@
 // whoever is speaking.
 
 import { Mover, makeNav } from '../staff/nav.js';
-import { makeBubbles } from '../staff/bubbles.js';
+import { makeBubbles } from 'shared/robokit/bubbles.js';
 import { buildGuest, useThreeBodies, costOf, handPose } from './bodies.js';
-import { attendVisitor, engageVisitor } from '../robokit/attend.js';
-import { makeFaceLife, talkMouth } from '../robokit/face.js';
+import { attendVisitor, engageVisitor } from 'shared/robokit/attend.js';
+import { makeFaceLife, talkMouth } from 'shared/robokit/face.js';
 import { makeBrain, CAST, ORDER, tempoFor } from './brain.js';
 import { JIGSAW } from '../jigsaw.js';
 import { F1 } from '../house.js';
@@ -232,8 +232,10 @@ export function makeParty(ctx, ui) {
       anim: null, animUntil: 0, nudgeAt: -9, lastNudge: -9, stall: 0, cornered: 0, offFloor: 0, px: 0, pz: 0, stuckT: 0, staffSaid: {}, dance: false, danceReady: false, lastBeat: -1,
       away: null, lastDrift: -60, followSince: 0, lastBack: -9, nextAct: 8 + i * 3, saidUp: false, wantCoffee: 0, hasCup: false, greeted: false, arriveAt: 0, leaveTries: 0, visits: 0,
       box: { x0: 0, x1: 0, y0: -100, y1: -99, z0: 0, z1: 0, staff: true },
+      soft: { x: 0, z: 0, r: 2.5, y0: -100, y1: -99, off: true, who: null },      // (for the walker, walk.js bodies: she slows and stops a polite step short)
       inter: { x: 0, y: -1000, z: 0, reach: 8, label: () => { const h = giftFor(g); return h ? `give ${C.short} the ${h.n}` : P.chatWith === g ? `say something to ${C.short}` : `talk to ${C.short}`; }, act: () => (giftFor(g) ? give(g) : talkTo(g)) },
     };
+    g.soft.who = g;
     m.avoid = (x, z) => blocked(g, x, z);
     m.onDoor = d => { if (d === P.door) { openDoor(); closeDoorSoon(4); } else if (!d.isOpen) { d.isOpen = true; d.stop.off = true; P.events.doors++; } };
     ctx.colliders.push(g.box); ctx.interact.push(g.inter);
@@ -750,7 +752,7 @@ export function makeParty(ctx, ui) {
   }
   function gone(g) {
     if (g.gSeat) { g.gSeat.by = null; g.gSeat = null; }
-    dropCup(g); g.state = 'away'; g.out = false; g.crossing = false; g.atDoor = false; g.garden = false; g.cominIn = false; g.outing = false; g.gSettled = false; g.glK = 1; g.mode = 'idle'; g.body.root.visible = false; g.bubble.quiet(); g.box.y0 = -100; g.box.y1 = -99; g.inter.y = -1000; g.m.stop();
+    dropCup(g); g.state = 'away'; g.out = false; g.crossing = false; g.atDoor = false; g.garden = false; g.cominIn = false; g.outing = false; g.gSettled = false; g.glK = 1; g.mode = 'idle'; g.body.root.visible = false; g.bubble.quiet(); g.box.y0 = -100; g.box.y1 = -99; g.soft.off = true; g.inter.y = -1000; g.m.stop();
     closeDoorSoon(1.5); ui?.phone.draw();
     if (!P.guests.some(x => x.state !== 'away')) { P.script = null; P.danceUntil = 0; }
   }
@@ -1211,7 +1213,7 @@ export function makeParty(ctx, ui) {
     } else if (g.mode === 'knock' || g.mode === 'farewell') {
       if (v.present && (g.mode === 'farewell' || (here(g) && v.outside && Math.hypot(v.x - m.x, v.z - m.z) < 20))) m.faceTo(v.x, v.z, dt * 1.4);      // (waiting at a door to go out: looking out at her)
       if (P.now >= g.waitUntil) { if (g.mode === 'knock') { const f = g.glThen; g.glThen = null; g.mode = 'idle'; f?.(); } else { g.mode = 'idle'; headOut(g); } }
-    } else if ((g.engaged || g.held) && g.state === 'here' && !(g.mode === 'go' && onStair(g))) {      // (nobody stops on the stair to chat; held: above)
+    } else if ((g.engaged || g.held) && g.state === 'here' && !(g.mode === 'go' && (onStair(g) || P.now < (g.asideUntil ?? 0)))) {      // (nobody stops on the stair to chat, nor while stepping out of her way, below; held: above)
       m.v = Math.max(0, m.v - dt * 3);
       const lk = P.now < g.lookUntil && g.look ? g.look : v; m.faceTo(lk.x, lk.z, dt * 1.7);
     } else if (g.mode === 'go') {
@@ -1243,22 +1245,25 @@ export function makeParty(ctx, ui) {
       else if (g.sitting && g.seat && P.chatWith !== g) m.face(g.seat.yaw, dt * 1.2);                                // sat the way the chair faces
       else if (here(g) && !g.away && v.present && (g.garden ? v.outside : (v.f === m.f && !v.outside) || (v.outside && P.now < (g.noRoom ?? 0)))) m.faceTo(v.x, v.z, dt * 0.35);          // drifting round to keep her in view
     }
-    // a body she cannot walk through; pressed against, it glides aside
-    const r = g.spec.radius;
+    // A body she cannot walk through, and a round one she stops a polite step short of (walk.js bodies; nobody is
+    // shoved: walked into, they step aside by their own manners, below, or stay put if there is nowhere to go). Not
+    // while sitting: the chair is in the way then, and its sitter stays sat.
+    const r = g.spec.radius, w = ctx.walker, so = g.soft;
     g.box.x0 = m.x - r; g.box.x1 = m.x + r; g.box.z0 = m.z - r; g.box.z1 = m.z + r; g.box.y0 = m.y + 0.6; g.box.y1 = m.y + g.spec.hover + 0.8;
-    // stepping out of her way: someone standing in the line she is walking moves aside before she arrives
-    if (here(g) && !g.sitting && !g.out && v.present && v.f === m.f && v.speed > 1.5 && (g.mode === 'idle' || g.engaged) && g.mode !== 'glide' && P.now - (g.lastYield ?? -9) > 1.3 && !onStair(g)) {
-      const rx = m.x - v.x, rz = m.z - v.z, ahead = rx * v.dx + rz * v.dz, lat = rx * v.dz - rz * v.dx;
+    if (w?.bodies && g.softOn !== w) { g.softOn = w; if (!w.bodies.includes(so)) w.bodies.push(so); }
+    so.x = m.x; so.z = m.z; so.y0 = g.box.y0; so.y1 = g.box.y1; so.off = !here(g) || g.out || g.sitting || g.seatGlide;
+    // stepping out of her way: someone standing in the line she is walking moves aside before she arrives, and
+    // anyone she is still walking into, stopped short of them, after a moment (her line then is the one to them)
+    const pressed = w?.pressing === so && w.pressT > 0.35;
+    if (here(g) && !g.sitting && !g.out && v.present && v.f === m.f && (v.speed > 1.5 || pressed) && (g.mode === 'idle' || g.engaged) && g.mode !== 'glide' && P.now - (g.lastYield ?? -9) > 1.3 && !onStair(g)) {
+      const rx = m.x - v.x, rz = m.z - v.z, d = Math.hypot(rx, rz) || 1, lx = pressed ? rx / d : v.dx, lz = pressed ? rz / d : v.dz;
+      const ahead = rx * lx + rz * lz, lat = pressed ? rx * v.fz - rz * v.fx : rx * lz - rz * lx;      // (pressed: which side of where she is looking they stand)
       if (ahead > 0.3 && ahead < 8 && Math.abs(lat) < 1.9) {
         g.lastYield = P.now;
         const s0 = Math.sign(lat) || g.sideSign; let done = false;
-        for (const sgn of [s0, -s0]) { for (const k of [3.2, 2.4, 4.2]) { const x = m.x + v.dz * sgn * k, z = m.z - v.dx * sgn * k; if (nav.freeAt(m.f, x, z, 2, true) && !taken(g, x, z, 1.6) && goTo(g, m.f, x, z, null, 1.7)) { done = true; break; } } if (done) break; }
-        if (done) P.events.yields = (P.events.yields ?? 0) + 1;
+        for (const sgn of [s0, -s0]) { for (const k of [3.2, 2.4, 4.2]) { const x = m.x + lz * sgn * k, z = m.z - lx * sgn * k; if (nav.freeAt(m.f, x, z, 2, true) && !taken(g, x, z, 1.6) && goTo(g, m.f, x, z, null, 1.7)) { done = true; break; } } if (done) break; }
+        if (done) { P.events.yields = (P.events.yields ?? 0) + 1; g.asideUntil = P.now + 2.5; }      // (talking or not: the step aside is taken now)
       }
-    }
-    if (here(g) && !g.sitting && !g.out && v.present && Math.abs(v.y - m.y) < 3) {
-      const dx = m.x - v.x, dz = m.z - v.z, d = Math.hypot(dx, dz), want = r + 1.12;
-      if (d < want && d > 1e-3) { const step = Math.min(want - d, dt * (d < r + 0.6 ? 5 : 2.5)),      /* (quicker when she is all but on it: she walks at about 4.5 ft/s) */ x = m.x + dx / d * step, z = m.z + dz / d * step; if (nav.freeAt(m.f, x, z, 2, true)) { m.x = x; m.z = z; P.events.glides++; } }
     }
     if (here(g) && !g.sitting && !g.out) {
       for (const o of P.guests) if (o !== g && o.i < g.i && !o.out && o.state !== 'away' && o.m.f === m.f) easeOff(g, o.m.x, o.m.z, 2.1, dt);
@@ -1487,6 +1492,7 @@ export function makeParty(ctx, ui) {
     P.dt = dt; P.now += dt; beatTick(dt);
     const cam = camera.position, cf = nav.floorOf(cam.y - 4);
     for (const g of P.guests) {
+      g.soft.off = true;      // (posed for a photograph: walked about among freely)
       if (g.state !== 'here') continue;
       g.body.root.position.set(g.m.x, g.m.y, g.m.z); pose(g, dt);
       g.inter.x = g.m.x; g.inter.z = g.m.z; g.inter.y = g.m.y + g.spec.hover;

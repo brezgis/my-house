@@ -29,9 +29,10 @@
 
 import * as THREE from 'three';
 import { F1 } from './house.js';
-import { wx, wz } from './builder.js';
+import { wx, wz } from 'shared/builder.js';
 import { PLACE, REGION, BOARD_UV, SIZES, ROUND, gridFor, makeCuts, outlines, roundPuzzle, Puzzle, hash } from './jigsaw_shapes.js';
 import { owns } from './catalogue/owned.js';
+import { local } from 'shared/engine/store.js';
 
 export const PICTURES = [
   { id: 'ronner_kittens_basket', title: 'Playing Kittens', by: 'Henriëtte Ronner-Knip, about 1890', where: 'Museum Boijmans Van Beuningen, Rotterdam' },
@@ -86,8 +87,8 @@ const Q = new URLSearchParams(location.search), TOY = Q.get('toy') ?? '';
 const T = 0.0065;                     // card thickness (2 mm)
 const BEVEL = 0.0042, DROP = 0.0016;  // the rounded top edge of the card
 const LIFT = 0.09;                    // a piece in the hand
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+const load = (k, d) => { try { return JSON.parse(local.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { local.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 const keyOf = (pic, size) => `jigsaw:${pic}:${size}`;
 
 // ---- The geometry: every piece (a card with a bevelled top edge) and the lid, one buffer ------------

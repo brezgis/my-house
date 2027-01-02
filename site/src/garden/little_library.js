@@ -3,7 +3,7 @@
 // on cloud-lift brackets, shingled walls, a deep-eaved gable on exposed rafter tails, an open
 // porch gable on two posts, a clinker chimney with two pots, and a glazed door painted deep
 // green with a brass latch. Inside, on two shelves, real books from the house's own list, the
-// ones that hold a checked public-domain passage (hands/quotes.js). Under the porch hangs
+// ones that hold a checked public-domain passage (shared/books/quotes.js). Under the porch hangs
 // "Take a book, leave a book"; a tiny lantern on a bracket glows at dusk; a red step for
 // small readers; two ceramic toadstools in the catmint.
 //
@@ -15,8 +15,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAINT, GLOW } from './tools.js';
-import { rng } from './cards.js';
+import { PAINT, GLOW } from 'shared/grounds/tools.js';
+import { rng } from 'shared/grounds/cards.js';
 
 // ---- A frame: local x to the right, y up, z toward the viewer; turned by yaw (facing +z turned
 // by yaw, as a model does) and placed. Parts go into the garden's shared meshes, or into a sink. ----
@@ -120,7 +120,7 @@ export function swinger(ctx, obj, axis, shut, open, speed = 2.6) {
 // Plants laid out with a seed of their own, so nothing sown elsewhere in the garden moves
 export function ownPlants(K, seed, fn) { const F = K.F, was = F.r; F.r = rng(seed); try { fn(F); } finally { F.r = was; } }
 
-// ---- The books in it: from the house's list (assets/books.json), each with a passage of its own text ----
+// ---- The books in it: from the house's list (engine/assets/books.json), each with a passage of its own text ----
 const BOOKS = {
   low: [
     ['Little Women', 'Louisa May Alcott', 1868, '#2f6f8f', 'children', 0.11, 0.76],

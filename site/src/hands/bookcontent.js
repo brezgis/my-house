@@ -5,7 +5,7 @@
 // book shows something the house has left in it (notes.js), which is never the book's words
 // and is never presented as such. The same book always holds the same thing.
 
-import { QUOTES } from './quotes.js';
+import { QUOTES } from '../../../engine/src/books/quotes.js';      // (by its path, not the import map's shared/: node runs test/run.mjs on this file)
 import { NOTES, CITIES, FRIENDS, SEASONS, FLOWERS } from './notes.js';
 
 export const bookKey = rec => rec.title + '|' + (rec.author ?? '');

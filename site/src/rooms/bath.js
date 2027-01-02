@@ -3,8 +3,8 @@
 // Hex tile floor laid over the boards, subway-tile wainscot with a glazed cap, a roll-top
 // claw-foot tub under the window with a tray across it, a marble-topped washstand with a
 // sunk basin, a high-tank toilet, towels everywhere, warm sconces.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { upstairsProps } from './upstairs_hall.js';
 

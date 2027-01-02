@@ -40,8 +40,8 @@
 // it goes to the compost bays and is tipped there; then back to its place beside the bays.
 
 import { Robot } from './robots.js';
-import { weighted } from './agent.js';
-import { shuffle } from '../shuffle.js';
+import { weighted } from 'shared/faculty/agent.js';
+import { shuffle } from 'shared/engine/shuffle.js';
 import { buildGardener, buildBarrow, GARDENER_SPECS, TOOL_TIPS, BARROW, holdInHand } from './models.js';
 import { GARDEN_GIFTS } from './drinks.js';
 import { VOICE, GARDEN_FACTS, PLACES, GARDEN_TALK, GARDEN_CATS, GARDEN_LEADS, GARDEN_NEAR, GARDEN_HOURS, GARDEN_BANTER, partOfDay } from './lines.js';

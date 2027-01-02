@@ -7,10 +7,10 @@
 // middle, mid-bake. The helpers exported here (tools, ART) are shared with the coffee bar
 // and the back porch.
 import * as THREE from 'three';
-import { BRASS, STEEL, BLACK, DARK, G } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { BRASS, STEEL, BLACK, DARK, G } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1 } from '../house.js';
-import { lathe, sweep, rng, loft } from '../kit/geom.js';
+import { lathe, sweep, rng, loft } from 'shared/kit/geom.js';
 import { photoDraw } from '../photos.js';
 
 const TAU = Math.PI * 2;

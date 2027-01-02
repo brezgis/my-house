@@ -4,8 +4,8 @@
 // A snug den: a single bed piled with cushions, a desk, a tall plant,
 // low shelves. The strip from the hall door to the porch door, and the way to the dressing room,
 // stay clear.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { upstairsProps } from './upstairs_hall.js';
 

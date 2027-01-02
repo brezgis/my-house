@@ -12,8 +12,8 @@
 // delivery, a parcel or loose paper about.
 
 import { useThree, paint, solid, makeFace } from '../staff/models.js';
-import { makeShell } from '../robokit/shell.js';
-import { makeFaceLife } from '../robokit/face.js';
+import { makeShell } from 'shared/robokit/shell.js';
+import { makeFaceLife } from 'shared/robokit/face.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CX = 1.885;                                   // the middle of the front walk and of the porch steps (garden/front_walk.js)

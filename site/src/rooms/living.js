@@ -1,6 +1,6 @@
 // Living room  (X 0.5-18.8, Y 0.5-29.5; fireplace on the north side, Y 14.3-21.3)
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { props, DRAWN } from './trinkets.js';
 

@@ -25,7 +25,7 @@
 // window.__catalogue has: status(), order(id), owns(id), delivery, things (what has been set out), and the hooks' functions.
 
 import { F1 } from './house.js';
-import { wx, wz } from './builder.js';
+import { wx, wz } from 'shared/builder.js';
 import { owns, grant, owned, place, placeOf, revoke, left } from './catalogue/owned.js';
 import { ITEMS, itemById } from './catalogue/list.js';
 import { drawCover } from './catalogue/engrave.js';

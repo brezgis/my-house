@@ -2,8 +2,8 @@
 //   Hall X 19.2-27.4 (the living-room partition face to the dining partition), Y 0.5 (front
 //   door) to 17.4, where the back hall begins. The stair (X 24-27.4) rises from Y 5.3; its
 //   hall-side wall face is X 23.6 from Y 7.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { props } from './trinkets.js';
 
@@ -22,15 +22,15 @@ export default function (kit) {
   // ---- Console, mirror, keys and post, on the living-room partition (Y 12.7-16.5) ----
   const c = fr(19.2, 14.6, F1, 3);
   const ctop = kit.console(c, 3.8, { wood: OAK, d: 1.05 });
-  tableLamp(c, -1.3, 0.72, ctop, 'c#c8b79a/0.4');                                      // shade clear of the mirror frame
-  P.vase(c, 1.25, 0.45, ctop, 0.75, 'c#e9e3d6/0.3', 'jug', 0.42);                       // a jug of tulips and eucalyptus
-  P.bouquet(c, 1.25, 0.45, ctop + 0.52, 0.95, ['c#e8a0a8/0.8', 'c#f2ead8/0.8', 'c#e58f7a/0.8'], 11, 11, 0.28);
+  tableLamp(c, 1.32, 0.72, ctop, 'c#c8b79a/0.4');                                      // shade clear of the mirror frame; at the far end from the card and the photograph, which its light drowned
+  P.vase(c, -1.3, 0.5, ctop, 0.75, 'c#e9e3d6/0.3', 'jug', 0.42);                       // a jug of tulips and eucalyptus
+  P.bouquet(c, -1.3, 0.5, ctop + 0.52, 0.95, ['c#e8a0a8/0.8', 'c#f2ead8/0.8', 'c#e58f7a/0.8'], 11, 11, 0.28);
   P.bowl(c, 0.25, 0.55, ctop, 0.3, 'c#8fa8a0/0.3');                                    // the key dish
   P.torus(c, 'c#c9ccd0/0.25/1', 0.2, 0.5, ctop + 0.03, 0.06, 0.008); P.slab(c, 'c#b08d4a/0.3/1', 0.3, 0.52, ctop + 0.04, 0.05, 0.22, 0.015, { yaw: 0.4 });
   P.slab(c, 'c#c9ccd0/0.25/1', 0.12, 0.6, ctop + 0.04, 0.05, 0.19, 0.015, { yaw: -0.3 }); P.rbox(c, 'c#96492f/0.6', 0.3, 0.38, ctop + 0.05, 0.12, 0.08, 0.04, 0.015);
   P.lettersPile(c, -0.45, 0.6, ctop, 4, 3, 0.15);                                      // today's post
   P.photoFrame(c, -0.75, 0.25, ctop, 0.42, 0.52, 21, BRASS, 'people');
-  kit.lotionTube(c, 0.6, 0.8, ctop, { turn: 0.3, colour: 'c#f0ece2/0.4', cap: 'c#c98f8a/0.3' });                       // hand cream by the door
+  kit.pumpBottle(c, 0.72, 0.78, ctop);                                                 // hand cream by the door, in a pump bottle
   bookStack(c, -0.9, 0.55, 0.57, 3); P.boxBasket(c, 0.8, 0.55, 0.57, 1.1, 0.7, 0.5);   // gloves and hats live in the basket
   P.rbox(c, 'wool#96492f', 0.65, 0.55, 1.11, 0.35, 0.3, 0.12, 0.05); P.rbox(c, 'wool#6c7a60', 0.95, 0.5, 1.12, 0.3, 0.28, 0.1, 0.05);
   // A plain oak-framed mirror over it

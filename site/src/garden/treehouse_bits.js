@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from './cards.js';
+import { rng } from 'shared/grounds/cards.js';
 
 // ---- The oak's bones ---------------------------------------------------------------------------------
 // trees.js grows every tree from its seed and keeps nothing but the merged mesh. The treehouse has to sit
@@ -154,7 +154,7 @@ export function makeMovers() {
 // ---- The sheet: drawn once, when the treehouse is first set up ------------------------------------------
 const HAND = '"Bradley Hand", "Segoe Print", "Comic Sans MS", "Chalkboard SE", cursive';
 const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
-export const BOOKS = [      // from the house's own list (assets/books.json), the children's shelf and the tree books
+export const BOOKS = [      // from the house's own list (engine/assets/books.json), the children's shelf and the tree books
   ['The Baron in the Trees', 'Italo Calvino', 1957, '#e0d6bd'], ['Swallows and Amazons', 'Arthur Ransome', 1930, '#d98a6a'],
   ['The Summer Book', 'Tove Jansson', 1972, '#8b7d5c'], ['Finn Family Moomintroll', 'Tove Jansson', 1948, '#2f6f8f'],
   ['The Little Prince', 'Antoine de Saint-Exupéry', 1943, '#e3b23c'], ['Wind, Sand and Stars', 'Antoine de Saint-Exupéry', 1939, '#e2d2a8'],

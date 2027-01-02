@@ -16,7 +16,7 @@ A "sender" is an IPv4 address, or an IPv6 /64 (one household or one server, howe
 it rotates through). Senders are known only by a keyed hash; the key changes every month and old keys
 are thrown away, and every hash is erased after FORGET_DAYS.
 
-Python 3.12 standard library only (http.server + sqlite3). It runs behind nginx, bound to 127.0.0.1,
+Python 3.12 standard library only (http.server + sqlite3). It runs behind a reverse proxy, bound to 127.0.0.1,
 as an unprivileged user (see README.md).
 
     python3 guestbook.py serve                    run the service

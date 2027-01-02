@@ -4,7 +4,7 @@
 // them, and a rocker with a lantern, and a lemon tree along the north screen.
 // Painted floor, cream beadboard below the screens, a haint-blue ceiling, café lights.
 import * as THREE from 'three';
-import { BRASS, STEEL, BLACK, DARK, G } from '../kit.js';
+import { BRASS, STEEL, BLACK, DARK, G } from 'shared/kit.js';
 import { F1 } from '../house.js';
 import { tools, ART, T, HONEY, OAKW, WALNUT, PORC, NICKEL, CLAY, LEAF } from './kitchen.js';
 

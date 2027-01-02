@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>friends test</title>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+<!doctype html><html lang="en" data-world="house"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>friends test</title>
+<script type="importmap">{ "imports": { "three": "../engine/vendor/three/three.module.min.js", "three/addons/": "../engine/vendor/three/addons/", "shared/": "../engine/src/" } }
 </script>
 <link rel="stylesheet" href="src/ui.css">
 <style>html, body { overflow: auto; } body.plain { font: 13px/1.4 ui-monospace, monospace; margin: 16px; background: #fff; color: #111; } pre { white-space: pre-wrap; } canvas { opacity: 1 !important; }</style></head>
@@ -131,7 +131,8 @@ async function runTest() {
   let last = -1, stable = 0;
   for (let i = 0; i < 160 && stable < 8; i++) { await sleep(250); const n = scene.children.length + B.colliders.length; stable = n === last ? stable + 1 : 0; last = n; }
 
-  const walker = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, seated: null };
+  const walker = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, seated: null, bodies: [], pressing: null, pressT: 0 };
+  function softWalk(w, vx, vz, dt) { const lo = w.pos.y + 1.4, hi = w.pos.y + 5.7; let press = null; for (const b of w.bodies) { if (b.off || b.y1 <= lo || b.y0 >= hi) continue; const dx = b.x - w.pos.x, dz = b.z - w.pos.z, d = Math.hypot(dx, dz); if (d > b.r + 4 || d < 1e-3) continue; const ux = dx / d, uz = dz / d, toward = vx * ux + vz * uz, may = Math.max(0, d - b.r) * 3; if (toward <= may) continue; vx -= ux * (toward - may); vz -= uz * (toward - may); if (d - b.r < 0.35 && toward > 1.5) press = b; } w.pressT = press && press === w.pressing ? w.pressT + dt : 0; w.pressing = press; return [vx, vz]; }
   const day = { light: 1, night: 0, hour: 15 };
   let seed = Number(Q.get('seed') ?? 7) >>> 0;
   const friendsRnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -193,7 +194,8 @@ async function runTest() {
     const dx = p.x - walker.pos.x, dz = p.z - walker.pos.z, L = Math.hypot(dx, dz), stepL = 4.5 * dt;
     for (const d of house.doors) if (!d.fixed && !d.isOpen && !d.exterior && Math.hypot(d.cx - walker.pos.x, d.cz - walker.pos.z) < 2.5) { d.isOpen = true; d.stop.off = true; }
     walker.yaw = Math.atan2(-dx, -dz);
-    if (L < stepL) { walker.pos.x = p.x; walker.pos.z = p.z; pi++; } else { walker.pos.x += dx / L * stepL; walker.pos.z += dz / L * stepL; }
+    const [vx, vz] = L > 1e-3 ? softWalk(walker, dx / L * 4.5, dz / L * 4.5, dt) : [0, 0], held = Math.hypot(vx, vz) < 4.5 - 1e-6;
+    if (!held && L < stepL) { walker.pos.x = p.x; walker.pos.z = p.z; pi++; } else { walker.pos.x += vx * dt; walker.pos.z += vz * dt; }
     const stairs = p.f !== nav.floorOf(walker.pos.y + 0.5) || (path[pi - 1] && path[pi - 1].f !== p.f);
     walker.pos.y = stairs ? (nav.stair && walker.pos.z < nav.stair.zHi ? nav.FLOORS[1] : nav.floorY(0, walker.pos.x, walker.pos.z)) : nav.FLOORS[p.f];
   }

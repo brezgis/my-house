@@ -5,9 +5,9 @@
 
 // The shared parts, faces and shells are in robokit/ (the same files in all three places: see robokit/README.md);
 // this file re-exports what the rest of the house has always taken from here.
-import { THREE, useThree, paint, xform as T, merge, solid, mesh, sph, cyl } from '../robokit/parts.js';
-import { makeFace } from '../robokit/face.js';
-import { makeShell, makeLathe, roll } from '../robokit/shell.js';
+import { THREE, useThree, paint, xform as T, merge, solid, mesh, sph, cyl } from 'shared/robokit/parts.js';
+import { makeFace } from 'shared/robokit/face.js';
+import { makeShell, makeLathe, roll } from 'shared/robokit/shell.js';
 export { useThree, paint, solid, makeFace };
 
 // The face screen on a shell: a rounded square in a soft dark bezel, where the old sphere-patch visor was (polar

@@ -6,7 +6,7 @@
 // visitor. He notices, hurries over, hoovers them up one by one, and wiggles.
 // And like the rest of the staff he gets out of her way.
 
-import { Agent } from './agent.js';
+import { Agent } from 'shared/faculty/agent.js';
 import { Mover } from './nav.js';
 import { buildRoomba } from './models.js';
 
@@ -188,7 +188,7 @@ export class Roomba extends Agent {
     if (a.on === 2) { if (v.speed < 0.6 ? d > 3 : rx * v.dx + rz * v.dz < -1 || d > 8) this.unAside(); else if (H.now - a.t0 > 7) this.unAside(); return; }
     if (a.on) return;
     const ahead = rx * v.dx + rz * v.dz, lat = rx * v.dz - rz * v.dx;
-    if (!(v.speed > 1.2 && ahead > -0.3 && ahead < 7 && Math.abs(lat) < 2) && !(d < 2.2 && v.speed > 0.6)) return;
+    if (!(v.speed > 1.2 && ahead > -0.3 && ahead < 7 && Math.abs(lat) < 2) && !(d < 2.2 && v.speed > 0.6) && !(v.pressing === this && v.pressT > 0.35)) return;      // (or she is still walking into him, stopped short: walk.js bodies)
     const nav = H.nav, side = Math.sign(lat) || 1;
     let best = null, bs = -1e9;
     for (const r of [1.6, 2.6, 3.6]) for (let k = 0; k < 12; k++) {

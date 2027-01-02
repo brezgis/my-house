@@ -15,9 +15,9 @@
 // it faces (it faces +z turned by yaw, as a model does: the direction is (sin yaw, 0, cos yaw)).
 
 import * as THREE from 'three';
-import { PAINT } from './tools.js';
+import { PAINT } from 'shared/grounds/tools.js';
 import { place, ownPlants } from './little_library.js';
-import { rng } from './cards.js';
+import { rng } from 'shared/grounds/cards.js';
 
 const ROW = { x: 93, z: -101, yaw: -0.64 };           // the row's middle; it faces south-east, toward the orchard path
 const W = 0.677, D = 0.828;                           // half the width and depth of a ten-frame box (16¼ by 19⅞ inches)

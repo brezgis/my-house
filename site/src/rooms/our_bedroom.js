@@ -2,8 +2,8 @@
 // (Y 10.2-12.9, swinging in); windows to the street (X 6.1-13.7) and to the south (Y 2.9-9.8).
 // Serene and layered: the oak bed dressed deep, Van Gogh's Sunflowers over it, a dresser of
 // small treasures, a reading corner in the light, a full-length mirror, slippers by the bed.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { upstairsProps } from './upstairs_hall.js';
 

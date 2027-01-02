@@ -359,7 +359,7 @@ export class Mover {
     if (!this.strafe) this.face(yawTo, dt);                                                          // (shuffling sideways, it keeps its own heading)
     const off = this.strafe ? 0 : Math.abs(Math.atan2(Math.sin(yawTo - this.yaw), Math.cos(yawTo - this.yaw)));
     const step = this.v * dt * Math.max(0.12, Math.cos(Math.min(off, 1.45)));
-    if (L <= step || L < 0.05) {
+    if (L <= step || L < 0.01) {
       this.x = p.x; this.z = p.z; this.f = p.f; this.i++;
       if (this.i >= this.path.length) { this.path = null; this.y = nav.floorY(this.f, this.x, this.z); return 'arrived'; }
       this.y = nav.floorY(this.f, this.x, this.z); return 'moving';

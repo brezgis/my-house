@@ -3,10 +3,10 @@
 //   coffee bar (Y 16.3, X 29.2-31.9) runs along the hall wall, X 27.8-31.1; keep it clear.
 //   Wainscot with a plate rail (top at 5.14, 0.3 deep) on every wall.
 import * as THREE from 'three';
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
-import { OAK } from '../kit/mats.js';
+import { OAK } from 'shared/kit/mats.js';
 import { props, DRAWN } from './trinkets.js';
 import { tools } from './kitchen.js';
 import { PLACE as JIG } from '../jigsaw_shapes.js';

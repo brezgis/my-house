@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { POND, rim, depthAtS } from './pond_shape.js';
-import { rng } from './koi_school.js';
+import { rng } from 'shared/creatures/koi_school.js';
 
 export const NRINGS = 12, NFISH = 20;
 const SLAB = 0.09;                          // the squashed water sits between this height and the surface (the lawn is at 0.03)

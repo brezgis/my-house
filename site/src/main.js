@@ -1,31 +1,34 @@
+import { SKY } from './options.js';
 import './canvas2d.js';      // first: keeps painted textures in ordinary memory (see that file)
 import * as THREE from 'three';
-import { makeFrameMeter } from './engine/frame.js';
-import { openStage } from './engine/stage.js';
+import { makeFrameMeter } from 'shared/engine/frame.js';
+import { openStage, makePause } from 'shared/engine/stage.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Builder } from './builder.js';
+import { Builder } from 'shared/builder.js';
 import { makeMaterials } from './materials.js';
 import { buildHouse } from './house.js';
 import { furnish, furnishStart, furnishSteps, ROOM_STEPS } from './furnish.js';
 import * as gardenModule from './garden.js';
 import { cellarArrival } from './garden/cellar.js';
 const { plantGarden, TREES, CHAPEL } = gardenModule;
-import { makeTrees } from './trees.js';
+import { makeTrees } from 'shared/trees.js';
 import { bringToLife } from './life.js';
-import { Walker, eyeHeight, setEyeHeight } from './walk.js';
-import { buildSky } from './sky.js';
+import { Walker, eyeHeight, setEyeHeight } from 'shared/walk.js';
+import { buildSky } from 'shared/sky.js';
 import { makeSound } from './sound.js';
 import { makeAbout } from './about.js';
 import { namedView, statsDump, VIEWS } from './perf.js';
-import { makeVisibility } from './visibility.js';
-import { chooseQuality, rememberSlow, QUALITY_OPTIONS, storedChoice, chooseTier, takeContext } from './quality.js';
-import { setTextureTier, sharpenTextures, markDressed, setHoldBack, fetchLater, finished } from './materials.js';
+import { makeVisibility } from 'shared/visibility.js';
+import { chooseQuality, rememberSlow, QUALITY_OPTIONS, storedChoice, chooseTier, takeContext } from 'shared/quality.js';
+import { setTextureTier, sharpenTextures, markDressed, setHoldBack, fetchLater, finished } from 'shared/textures.js';
 import { HL, installHouseLight, setHourLight, makeLampPool, makeExposure, makeWindowGlow, makeVignette, makeHalos } from './lighting.js';
-import { makeWarmer } from './warm.js';
-import { makeShade } from './shade.js';
-import { buildIsland } from './island.js';
-import { pictureInfo } from './engine/picinfo.js';
+import { makeWarmer } from 'shared/engine/warm.js';
+import { shaderAsk } from 'shared/engine/opening.js';
+import { makeShade } from 'shared/shade.js';
+import { buildIsland } from 'shared/island.js';
+import { pictureInfo } from 'shared/engine/picinfo.js';
+import { local } from 'shared/engine/store.js';
 
 const Q = new URLSearchParams(location.search);
 if (Q.has('loadlog')) { const M = THREE.DefaultLoadingManager, open = new Map(), s0 = M.itemStart, e0 = M.itemEnd; window.__loadlog = []; M.itemStart = u => { open.set(u, performance.now()); s0(u); }; M.itemEnd = u => { window.__loadlog.push([u.slice(-60), Math.round(open.get(u)), Math.round(performance.now())]); open.delete(u); e0(u); }; window.__loadopen = () => [...open.keys()]; }      // (?loadlog: what the threshold is waiting for, and when each came)
@@ -38,12 +41,13 @@ const sound = makeSound();
 // for breath between its parts, so that the page is drawn before the work begins and keeps being drawn while it goes on.
 const tell = (part, k, text) => { if (!document.body.classList.contains('ready')) window.threshold?.set(part, k, text); };
 let breathed = 0;
-const breathe = () => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; breathed = performance.now(); ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 100); });      // (a hidden tab draws no frames: go on regardless)
+const drawn = () => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; breathed = performance.now(); ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 100); });      // (a hidden tab draws no frames: go on regardless)
+const pause = makePause(), breathe = async () => { await pause(true); breathed = performance.now(); };      // (engine/stage.js: hands the page back for only as long as the browser wants it)
 const STEPS = 7 + ROOM_STEPS; let built = 0;
 const step = async (text = 'The house is being put together.') => { tell('build', ++built / STEPS, text); if (performance.now() - breathed > 24) await breathe(); };
 const tellPhotos = (done, total) => tell('photos', done / total, built >= STEPS - 1 ? `The walls and floors are being finished, ${done} of ${total} so far.` : '');
 THREE.DefaultLoadingManager.onProgress = (url, done, total) => tellPhotos(done, total);
-tell('files', 1, 'The house is being put together.'); await breathe();
+tell('files', 1, 'The house is being put together.'); await drawn(); breathed = performance.now();
 
 // ---- Renderer -------------------------------------------------------------------
 // Sharpness is traded for speed automatically: the drawing resolution starts
@@ -52,8 +56,9 @@ tell('files', 1, 'The house is being put together.'); await breathe();
 // and texture sizes; ?quality=low|medium|high forces one.
 const QUALITY = chooseQuality(Q);
 setTextureTier(QUALITY.tex);
-const MAX_RATIO = Math.min(devicePixelRatio, Number(Q.get('ratio') ?? QUALITY.ratio));
-let ratio = MAX_RATIO;
+const MAX_RATIO = Math.min(devicePixelRatio, Number(Q.get('ratio') ?? QUALITY.maxRatio ?? QUALITY.ratio));      // how sharp it may get (quality.js)
+let ratio = Math.min(MAX_RATIO, Number(Q.get('ratio') ?? QUALITY.ratio));
+const FLOOR = Math.min(ratio, QUALITY.name === 'low' || devicePixelRatio < 1.5 ? 0.7 : 1);      // the least it is lowered to when frames are slow (on a high-density screen 0.7 is plainly soft)
 const renderer = new THREE.WebGLRenderer({ antialias: QUALITY.antialias, powerPreference: 'high-performance', ...takeContext(QUALITY.antialias) });
 renderer.setPixelRatio(ratio);
 renderer.setSize(innerWidth, innerHeight);
@@ -68,7 +73,7 @@ const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.25, 3
 
 // ---- Sky, sun and the hour ---------------------------------------------------------
 // The light follows the visitor's own clock (see sky.js).
-const sky = buildSky(scene, renderer, new THREE.Vector3(0, 8, -22));
+const sky = buildSky(scene, renderer, new THREE.Vector3(0, 8, -22), SKY);
 const sun = sky.sun, day = sky.state;
 sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
 const now = new Date();
@@ -82,23 +87,24 @@ function setHour(h) {
 }
 
 // ---- The house, its furniture, garden and trees ---------------------------------------
+const askShaders = shaderAsk(renderer, scene, camera);      // shaders compiled in the background while the house is built (engine/opening.js)
 const builder = new Builder();
 builder.zone = 'shell';                                   // the house itself is always drawn (see visibility.js)
 const STAGE = {}, mark = k => { STAGE[k] = Math.round(performance.now()); };      // start-up timings, for perf.js
 mark('start');
-const stage = openStage({ mark, onEarlyEnter: () => sound.start(), early: Q.get('early') === '1' });      // the place opens on a picture before it is furnished (engine/stage.js): the photos are counted from here
+const stage = openStage({ mark, onEarlyEnter: () => sound.start(), early: Q.get('early') === '1', warm: Q.get('early') === '1' });      // the place opens on a picture before it is furnished (engine/stage.js): the photos are counted from here
 installHouseLight();                                      // indoor light, patched into the shaders before anything compiles (lighting.js)
 // The rooms are furnished after the picture, as in the town and the lab (engine/stage.js). A plain visit opens on the
 // house seen from the garden: so the house is built bare with its garden, that picture is drawn and the threshold
 // lifts, and the rooms are furnished behind it, one at a time (furnish.js furnishSteps), before anything else is set
 // going. Any address that asks for a particular view or test furnishes everything at once, as before (so does ?stream=0).
-const PLAIN = new Set(['fps', 'quality', 'time', 'stages', 'loadlog', 'welcome', 'stream', 'aa', 'lamps', 'tex', 'shadow', 'ratio', 'light', 'bounce', 'glint', 'lampglint', 'early']);
+const PLAIN = new Set(['nobitmap', 'shaders', 'fps', 'quality', 'time', 'stages', 'loadlog', 'welcome', 'stream', 'aa', 'lamps', 'tex', 'shadow', 'ratio', 'light', 'bounce', 'glint', 'lampglint', 'early']);
 const STREAM = Q.has('stream') ? Q.get('stream') !== '0' : [...Q.keys()].every(k => PLAIN.has(k));
-setHoldBack(STREAM);
+setHoldBack(STREAM, ['leather', 'wicker', 'marble', 'tile_hex', 'tile_subway', 'velvet', 'painted_wood']);
 const materials = makeMaterials(renderer, QUALITY);       // (before the building, so that the photographs are on their way while it goes on)
 const house = buildHouse(builder); mark('house'); await step();
 const { surfaces, rooms, lamps, spawn } = house;
-const vis = makeVisibility({ rooms, portals: house.portals ?? [], quality: QUALITY });
+const vis = makeVisibility({ rooms, portals: house.portals ?? [], quality: QUALITY, outside: ['Terrace', 'Front porch'] });
 builder.zone = null; builder.zoner = vis.zoner;          // furniture and garden go to the zone they stand in
 for (const l of lamps) l.kind = l.fire ? 'fire' : (l.kind ?? 'fill');
 const items = STREAM ? furnishStart(builder, house) : furnish(builder, house); mark('furnish');
@@ -110,7 +116,7 @@ const zoned = builder.finalize(scene, materials); mark('finalize'); await step('
 const outdoors = new THREE.Group(); outdoors.name = 'outdoors'; scene.add(outdoors);
 
 if (Q.get('trees') !== '0') makeTrees(outdoors, materials, builder.colliders, TREES);
-mark('trees'); await step('The garden is being planted.');
+mark('trees');
 
 // The ground: a floating island. Lawn on top, a soft shoulder of rough grass rolling over a ragged
 // lip of sod, and a rocky underside hanging in the clouds (island.js). Nothing lies beyond it but sky.
@@ -129,17 +135,18 @@ mark('island'); await step('The rooms are being furnished.');
 const ABOVE = [-34, 12, 58], ABOVE_AT = [0, 11, -14];      // the first view: from the front garden
 const exposure = makeExposure(Q);
 const winGlow = makeWindowGlow({ scene: outdoors, materials, windows: house.windows ?? [], rooms });
+// (the lamp pool's lights stand in the scene before any shader is asked for: a shader is made for the number of lights
+// there are, so those asked for without them were all made twice. Its comment is below, with the other lamps.)
+const lampPool = makeLampPool({ scene, lamps, vis, size: QUALITY.lamps, day, camera, rooms });
 if (STREAM) {
   camera.near = 2; camera.updateProjectionMatrix(); camera.position.set(...ABOVE); camera.lookAt(...ABOVE_AT);
   sky.setHour(hour); setHourLight(sky.state, materials); sun.shadow.needsUpdate = true;
   kitLampsIn = kitLamps.length;      // (only what the rooms list from here on: the garden's own are not counted twice)
+  askShaders();      // the outsides' shaders compile in the background while the rooms are furnished (engine/opening.js)
   let room = 0;
   await stage.furnish(furnishSteps(items.kit, house), {
     each: () => { room++; tell('build', ++built / STEPS, room < ROOM_STEPS ? `The rooms are being furnished, ${room} of ${ROOM_STEPS - 1} so far.` : 'The curtains are being hung.'); },
-    // (The still picture is drawn only when it will be seen, ?early=1. Under the threshold nobody saw it, and it cost a
-    // second: every shader outdoors was compiled for it, and then again a moment later, once the lamps were in the scene.)
     picture: () => {
-      if (Q.get('early') !== '1') return;
       exposure.update(renderer, 'out', sky.state, 1, true);
       winGlow.update(sky.state.night, true, 1 - THREE.MathUtils.smoothstep(sky.state.light, 0.42, 0.97));
       sky.update(0, 0, camera); renderer.render(scene, camera);
@@ -147,36 +154,39 @@ if (STREAM) {
   });
   lamps.push(...kitLamps.slice(kitLampsIn));
   zoned.push(...builder.finalize(scene, materials)); mark('merged'); await step('The furniture is being carried in.');
+  askShaders();      // (and the rooms', while everything else is set going)
 }
 const life = bringToLife({ scene, outdoors, vis, quality: QUALITY, renderer, camera, items, garden, materials, doors: house.doors, colliders: builder.colliders, onChange: () => { sun.shadow.needsUpdate = true; } });
 
 // Hooks for the parts of the house that move and answer back. The garden may
 // return setup(ctx); the staff (robots, cats) live in staff.js if it exists.
-const ctx = { THREE, finished, scene, camera, renderer, materials, house, items, garden, colliders: builder.colliders, interact: life.interact, animated: life.animated, loadModel: life.loadModel, track: life.track, zoneAt: life.zoneAt, sound, day, get walker() { return walker; }, get mode() { return mode; }, get aimed() { return aimed; }, get flashlight() { return torch.intensity > 0; } };
+const ctx = { THREE, standing: stage.standing, finished, inside: stage.inside, scene, camera, renderer, materials, house, items, garden, colliders: builder.colliders, interact: life.interact, animated: life.animated, loadModel: life.loadModel, track: life.track, zoneAt: life.zoneAt, sound, day, get walker() { return walker; }, get mode() { return mode; }, get aimed() { return aimed; }, get flashlight() { return torch.intensity > 0; } };
 pictureInfo({ extras: items.extras ?? [], interact: life.interact, say: t => window.houseUI?.toast?.(t, 6000) });      // E on a hung picture: its title, artist and year (engine/picinfo.js)
 mark('life');
+if (STREAM) askShaders();
 await step('The garden is being planted.');
 garden?.setup?.(Object.create(ctx, { scene: { value: outdoors } }));      // the garden's own things go in the outdoors group
 mark('gardenSetup');
+if (STREAM) askShaders();
 const arrivals = [], arrive = p => { arrivals.push(p); };      // (what the first frame waits for, a little while: prepare(), at the end)
 if (Q.get('staff') !== '0') arrive(import('./staff.js').then(m => m.hireStaff?.(ctx)).catch(() => {}));
-arrive(import('./tv.js').then(m => m.setupTV(ctx)).catch(e => console.warn('tv', e)));
-arrive(import('./toys.js').then(m => m.setupToys(ctx)).catch(e => console.warn('toys', e)));      // chess, telescope, globe
-arrive(import('./reticle.js').then(m => m.setupReticle(ctx)).catch(e => console.warn('reticle', e)));      // the mark in the middle, and the ring on what it has hold of
+// (the four below are only ever met indoors, so they come in behind the fade as the visitor does: engine/stage.js, whenIn)
+stage.whenIn(() => import('./tv.js').then(m => m.setupTV(ctx)).catch(e => console.warn('tv', e)));
+stage.whenIn(() => import('./toys.js').then(m => m.setupToys(ctx)).catch(e => console.warn('toys', e)));      // chess, telescope, globe
+arrive(import('shared/engine/reticle.js').then(m => m.setupReticle(ctx)).catch(e => console.warn('reticle', e)));      // the mark in the middle, and the ring on what it has hold of
 arrive(import('./welcome.js').then(m => m.setupWelcome(ctx)).catch(e => console.warn('welcome', e)));      // the fade into the hall, the card on the hall table
-if (Q.get('hands') !== '0') arrive(import('./hands.js').then(m => m.setupHands?.(ctx)).catch(() => {}));      // picking things up, taking books down, using the computers
+if (Q.get('hands') !== '0') stage.whenIn(() => import('./hands.js').then(m => m.setupHands?.(ctx)).catch(() => {}));      // picking things up, taking books down, using the computers
 if (Q.get('catalogue') !== '0') arrive(import('./catalogue.js').then(m => m.setupCatalogue(ctx)).catch(e => console.warn('catalogue', e)));      // the mail-order catalogue by the telephone, and what comes of it
-if (Q.get('friends') !== '0') arrive(import('./friends.js').then(m => m.setupFriends?.(ctx)).catch(() => {}));      // the telephone, and the friends it brings round
+if (Q.get('friends') !== '0') stage.whenIn(() => import('./friends.js').then(m => m.setupFriends?.(ctx)).catch(() => {}));      // the telephone, and the friends it brings round
 
 // ---- Lamps ---------------------------------------------------------------------------
 // Only four lights are ever lit (three on the low tier), shared out among the lamps nearest
 // you, the room you are in first; each fades out before it is moved, so nothing pops. By day
 // soft fills stand in for daylight bouncing round the rooms; from dusk the lamps, candles and
 // fire take over. Glows, indoor light and the window light are in lighting.js.
-const lampPool = makeLampPool({ scene, lamps, vis, size: QUALITY.lamps, day, camera, rooms });
 const vignette = makeVignette();
 const halos = makeHalos({ scene, lamps, day });
-const shade = Q.get('shade') === '0' ? null : makeShade({ scene, rooms, colliders: builder.colliders, lampPool, camera });      // soft shade on the floor under the furniture (shade.js)
+const shade = Q.get('shade') === '0' ? null : makeShade({ scene, rooms, colliders: builder.colliders, lampPool, camera, light: HL, outside: ['Terrace', 'Front porch'] });      // soft shade on the floor under the furniture (shade.js)
 const warmer = makeWarmer({ renderer, scene, camera, range: 60 });      // textures and shaders made ready a little ahead of the visitor (warm.js)
 
 // ---- Two ways of looking: circling outside, and walking -----------------------------
@@ -214,7 +224,7 @@ const HALL = new THREE.Vector3(spawn.x, (spawn.y ?? 0) + eyeHeight(), spawn.z); 
 function walk(place = true) {
   mode = 'walk'; orbit.enabled = false; walker.enabled = true; camera.fov = WALK_FOV; camera.near = 0.25; camera.updateProjectionMatrix();
   if (place) walker.place(spawn.x, spawn.y ?? 0, spawn.z, spawn.yaw);
-  document.body.classList.add('walking');
+  document.body.classList.add('walking'); stage.goIn();
 }
 function overview() {
   mode = 'orbit'; walker.enabled = false; walker.seated = null; orbit.enabled = true; camera.fov = 42; camera.near = ORBIT_NEAR; camera.updateProjectionMatrix();
@@ -251,9 +261,9 @@ for (const sp of items.spots ?? []) {
   if (sp.action === 'switch') {      // a light that can be put out and lit again; how it was left is kept in this browser
     const mat = materials.make(sp.glow), full = sp.lamp.power, e0 = mat?.userData.e0 ?? 1, key = 'switch:' + sp.id;
     const set = on => { sp.on = on; sp.lamp.power = on ? full : 0; if (mat) { mat.userData.e0 = on ? e0 : 0.03; setHourLight(day, materials); } };
-    set((() => { try { return localStorage.getItem(key) !== '0'; } catch { return true; } })());
+    set((() => { try { return local.getItem(key) !== '0'; } catch { return true; } })());
     life.interact.push({ x: sp.x, y: sp.y, z: sp.z, reach: 9, size: 1.3, label: () => (sp.on ? `put out ${sp.label}` : `light ${sp.label}`),
-      act: () => { set(!sp.on); try { localStorage.setItem(key, sp.on ? '1' : '0'); } catch { /* private window */ } } });
+      act: () => { set(!sp.on); try { local.setItem(key, sp.on ? '1' : '0'); } catch { /* private window */ } } });
   }
   if (sp.action === 'record') {
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.02, 40), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35 }));
@@ -326,6 +336,7 @@ else if (Q.has('view')) {
 if (Q.has('view') && Q.has('open')) for (const d of house.doors) if (!d.fixed) { d.isOpen = true; d.stop.off = true; }
 if (!Q.has('view') && Q.get('from') === 'spanya') setView(cellarArrival());
 else if (!Q.has('view') && /^(town|vesper|harbor|school)$/.test(Q.get('from') ?? '')) walk(false);      // off the airship from Vesper Street or Cloud Spring Harbor: no welcome card; the ride in sets you down at the stop (garden/airstop.js)
+stage.stand();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -425,18 +436,19 @@ const loop = () => {
     const fps = frames / since, mostlySlow = slowFrames > frames * 0.6; frames = 0; since = 0; slowFrames = 0; settled++;
     if (fpsBox) fpsBox.textContent = `${fps.toFixed(0)} fps · ×${ratio.toFixed(2)} · ${QUALITY.name} · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${(renderer.info.memory.textures)} tex · ${meter.text()} · first frame ${((perf.firstFrameMs ?? 0) / 1000).toFixed(1)} s, open ${perf.readyMs ? (perf.readyMs / 1000).toFixed(1) + ' s' : '…'}`;      // (the last two: how long the visit took to start)
     slowSecs = settled > 3 && mostlySlow && !life.pending() ? slowSecs + 1 : 0;      // not while the furniture is still arriving: that is the processor, not the picture
-    if (slowSecs >= 2 && ratio > 0.7 && !Q.has('ratio')) {
-      nextRatio = Math.max(0.7, ratio - 0.2); fast = 0; slowSecs = 0;
+    if (slowSecs >= 2 && ratio > FLOOR && !Q.has('ratio')) {
+      nextRatio = Math.max(FLOOR, ratio - 0.2); fast = 0; slowSecs = 0;
       // If this undoes a recent sharpening, that level is too much for this machine here: hold
       // below it for a while (longer each time), so the resolution does not pump up and down.
-      if (t - raisedAt < 20) { ceiling = nextRatio; holdUntil = t + hold; hold = Math.min(hold * 2, 600); }
+      // (Above the tier's own starting resolution, a failed sharpening is final for the visit, as in the town.)
+      if (t - raisedAt < 20) { ceiling = nextRatio; holdUntil = nextRatio >= Math.min(MAX_RATIO, QUALITY.ratio) - 0.001 ? Infinity : t + hold; hold = Math.min(hold * 2, 600); }
     }
     // ...and sharpens again, slowly, when there is time to spare
     fast = fps > 58 ? fast + 1 : 0;
     const top = t < holdUntil ? Math.min(MAX_RATIO, ceiling) : MAX_RATIO;
-    if (fast >= 4 && ratio < top - 0.001 && nextRatio === null && !Q.has('ratio')) { nextRatio = Math.min(top, ratio + 0.1); fast = 0; raisedAt = t; }
+    if (fast >= 4 && ratio < top - 0.001 && nextRatio === null && !Q.has('ratio')) { nextRatio = Math.min(top, ratio + (ratio >= QUALITY.ratio - 0.001 ? 0.25 : 0.1)); fast = 0; raisedAt = t; }      // (past the tier's own resolution in quarter steps: three of them reach a high-density screen's own pixels)
     // Still slow at the lowest resolution: the next visit starts at a lower quality tier
-    slow = ratio <= 0.7 && fps < 30 ? slow + 1 : 0;
+    slow = ratio <= FLOOR + 0.001 && fps < 30 ? slow + 1 : 0;
     if (slow === 8 && !QUALITY.forced) rememberSlow(QUALITY.name);
   }
 };
@@ -452,7 +464,7 @@ perf.lampChoice = (names = Object.keys(VIEWS), h) => { if (h !== undefined) setH
 if (Q.has('statsdump')) statsDump(perf, Q.get('statsdump') || null, (Q.get('hours') ?? '13,22').split(',').map(Number));
 
 let sharpened = false, photosDone; const photos = new Promise(ok => { photosDone = ok; });
-const allIn = THREE.DefaultLoadingManager.onLoad = () => { photosDone(); stage.loaded(); perf.readyMs ??= Math.round(performance.now()); sun.shadow.needsUpdate = true; if (perf.frames) document.body.classList.add('ready'); window.__ready = true; fetchLater(); finished.then(() => { markDressed(); if (!sharpened) { sharpened = true; setTimeout(() => sharpenTextures(), 2500); } }); };      // (the photos came at half size; now the full ones, one at a time)
+const allIn = THREE.DefaultLoadingManager.onLoad = () => { photosDone(); stage.loaded(); perf.readyMs ??= Math.round(performance.now()); sun.shadow.needsUpdate = true; if (perf.frames) document.body.classList.add('ready'); window.__ready = true; stage.shown.then(() => { fetchLater(); finished.then(() => { markDressed(); if (!sharpened) { sharpened = true; setTimeout(() => sharpenTextures({ scene, camera }), 2500); } }); }); };      // (the photos came at half size; now the full ones, one at a time)
 if (stage.photosIn) allIn();      // (they came while the rooms were being furnished)
 if (Q.has('view') || Q.has('shot')) { renderer.domElement.style.transition = 'none'; document.body.classList.add('ready'); }
 window.house = { ctx, setHour: h => setHour(h), get hour() { return hour; } };      // ui.js hook: what the settings card needs
@@ -487,6 +499,6 @@ async function prepare() {
   tell('paint', 0.95); await breathe(); mark('hall');
 }
 await prepare().catch(e => console.warn('prepare', e));
-renderer.setAnimationLoop(loop);
+renderer.setAnimationLoop(loop); stage.showing();
 await ui;
 stage.enterIfAsked();      // (Come in, pressed before the house was ready: engine/stage.js)

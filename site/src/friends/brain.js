@@ -13,7 +13,7 @@
 // a shuffled bag per pool so nobody repeats themselves until they have run out.
 
 import { CAST, ORDER, BANTER } from './cast.js';
-import { shuffle } from '../shuffle.js';
+import { shuffle } from '../../../engine/src/engine/shuffle.js';      // (by its path, not the import map's shared/: node runs brain.test.mjs on this file)
 
 export const norm = s => String(s ?? '').toLowerCase().replace(/[’'`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);

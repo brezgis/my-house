@@ -2,8 +2,8 @@
 //   Bookcases on the east wall (front at Y 18.55), the north wall (front X 17.85, Y 21.5-29.1)
 //   and the west wall north of the window (front Y 28.55, X 12.5-17.75). Window seat under the
 //   south window (X 0.5-2.3, Y 19.9-26.7); west window X 4.5-11.7. Door X 18.8, Y 17.9-20.6.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { props } from './trinkets.js';
 

@@ -12,3 +12,6 @@ guestbook/*.db-wal
 guestbook/*.db-shm
 guestbook/salt
 guestbook/*.env
+# What the tools make here: the built copy, and the bundler it fetches.
+_site/
+.cache/

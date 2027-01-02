@@ -3,8 +3,8 @@
 // wall (X 33.6-40.2), east (Y 31.4-34) and west onto the sleeping porch (Y 31.5-33.9).
 // A painted wardrobe whose doors open onto clothes, an open rail of coats and dresses with shoes
 // beneath, a dressing table in the east light, a cheval glass, hat boxes, a stool and a pouf.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { upstairsProps } from './upstairs_hall.js';
 

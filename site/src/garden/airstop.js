@@ -27,11 +27,11 @@
 // the ribbon (two). The bus is one draw, built only when the bell is rung or a fly-past is due.
 
 import * as THREE from 'three';
-import { GLOW_WARM } from './tools.js';
-import { wind, rng } from './cards.js';
-import { makeAirship } from '../airship/ride.js';
-import { DANDELION } from '../airship/bus.js';
-import { lineAt } from '../airship/line.js';
+import { GLOW_WARM } from 'shared/grounds/tools.js';
+import { wind, rng } from 'shared/grounds/cards.js';
+import { makeAirship } from 'shared/airship/ride.js';
+import { DANDELION } from 'shared/airship/bus.js';
+import { lineAt } from 'shared/airship/line.js';
 
 const LINE = lineAt('house');       // where she goes from here, and where this visitor has come from (the addresses are in airship/line.js)
 
@@ -183,8 +183,8 @@ export function airstopLife(ctx, K) {
 
   // a visitor from Vesper Street or Cloud Spring Harbor arrives aboard; test views
   const stage = Q.get('airship');
-  if (LINE.from) setTimeout(() => air.arrive(), 0);
-  else if (stage) setTimeout(() => { const [n, k] = stage.split(':'); air.stage(n, Number(k ?? 0.5)); }, 0);
+  if (LINE.from) ctx.standing.then(() => air.arrive());
+  else if (stage) ctx.standing.then(() => { const [n, k] = stage.split(/[,:]/); air.stage(n, Number(k ?? 0.5)); });
 }
 
 function mergeAll(list) {

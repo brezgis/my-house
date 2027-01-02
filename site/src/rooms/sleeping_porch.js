@@ -3,8 +3,8 @@
 // X 27.95-30.55; the bath's high window is above the cot. Made for summer nights: an iron cot and
 // a daybed made up with quilts, lanterns, string lights, ferns hanging from the beams, a telescope
 // pointed out through the back screen, a little table with books and a thermos.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { upstairsProps } from './upstairs_hall.js';
 

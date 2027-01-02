@@ -23,8 +23,8 @@
 // The room counts as indoors for the house's light (lighting.js) and for the eye (main.js).
 
 import * as THREE from 'three';
-import { PAINT } from './tools.js';
-import { wind } from './cards.js';
+import { PAINT } from 'shared/grounds/tools.js';
+import { wind } from 'shared/grounds/cards.js';
 import { place, buildPart, swinger } from './little_library.js';
 import { WINDOWS, makeLife, poolCopy, w7Outline, FONT, rng, LOOP_EYE } from './chapel_glass.js';
 

@@ -6,12 +6,13 @@
 
 import * as THREE from 'three';
 import { F2 } from './house.js';
-import { start, legal, make, status, reply, inCheck, squareName, NAMES } from './chess_rules.js';
+import { start, legal, make, status, reply, inCheck, squareName, NAMES } from 'shared/toys/chess_rules.js';
+import { local } from 'shared/engine/store.js';
 
 const Q = new URLSearchParams(location.search), TOY = Q.get('toy') ?? '';
 const note = t => window.houseUI?.toast?.(t);
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+const load = (k, d) => { try { return JSON.parse(local.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { local.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 
 export function setupToys(ctx) {
   const modes = [];                       // each toy may hold the visitor: { active, click(), hint(), leave() }
@@ -239,7 +240,7 @@ const PLACES = [
 ];
 function globe(ctx) {
   const G = new THREE.Vector3(4.7 - 21.665, F2 + 2.7, -21.0), R = 0.76;
-  const tex = new THREE.TextureLoader(new THREE.LoadingManager()).load('assets/tex/globe_antique.jpg');      // (on a manager of its own: the threshold, main.js, need not wait for the globe)
+  const tex = new THREE.TextureLoader(new THREE.LoadingManager()).load('../site/assets/tex/globe_antique.jpg');      // (on a manager of its own: the threshold, main.js, need not wait for the globe)
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const tilt = new THREE.Group(); tilt.position.copy(G); tilt.rotation.z = 0;                      // the stand holds it upright in a horizon ring
   const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0, envMapIntensity: 0.3 }));

@@ -5,7 +5,8 @@
 // "read" are legible on the drawings; the rest are scaled from the scans or
 // from photographs, and a few interior arrangements are simplified.
 
-import { W, wx, wz } from './builder.js';
+import { W } from './options.js';
+import { wx, wz } from 'shared/builder.js';
 
 // ---- Levels ------------------------------------------------------------------
 export const D = 30;            // main block depth, 30'-0" (read)

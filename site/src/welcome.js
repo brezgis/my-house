@@ -5,10 +5,9 @@
 
 import * as THREE from 'three';
 import { F1 } from './house.js';
+import { dissolve } from 'shared/welcome.js';
 
 const Q = new URLSearchParams(location.search), W = Q.get('welcome');
-const seen = (() => { try { return localStorage.getItem('welcomed') === '1'; } catch { return false; } })();
-window.__newcomer = W === 'new' ? true : W === 'old' ? false : !seen;
 
 const NOTE = [
   ['Darling,', 'salute'],
@@ -26,28 +25,8 @@ const NOTE = [
 ];
 
 export function setupWelcome(ctx) {
-  dissolve(ctx);
+  dissolve(ctx, { until: Promise.all([ctx.inside, ctx.finished]) });
   card(ctx);
-}
-
-// ---- from the start screen into the hall: the last view outside fades into lamplight -------------
-function dissolve(ctx) {
-  const btn = document.getElementById('enter'); if (!btn) return;
-  btn.addEventListener('click', () => {
-    try { localStorage.setItem('welcomed', '1'); } catch { /* private window */ }
-    const R = ctx.renderer, src = R.domElement;
-    const veil = document.createElement('div'), snap = document.createElement('canvas');
-    veil.style.cssText = 'position:fixed;inset:0;z-index:8;pointer-events:none;background:#1e1610;opacity:1;transition:opacity 2.2s cubic-bezier(.3,0,.2,1)';
-    snap.width = Math.max(2, src.width >> 1); snap.height = Math.max(2, src.height >> 1);
-    snap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:1;transition:opacity .7s ease';
-    try { R.render(ctx.scene, ctx.camera); snap.getContext('2d').drawImage(src, 0, 0, snap.width, snap.height); veil.appendChild(snap); } catch { /* no picture: a plain fade from dark */ }
-    document.body.appendChild(veil);
-    requestAnimationFrame(() => requestAnimationFrame(() => { snap.style.opacity = '0'; }));      // the garden view sinks into the dark...
-    const wait = ms => new Promise(ok => setTimeout(ok, ms));
-    Promise.all([wait(800), Promise.race([ctx.finished, wait(4000)])]).then(() => {               // ...and the hall comes up out of it (once its last photographs are in: materials.js)
-      veil.style.opacity = '0'; setTimeout(() => veil.remove(), 2500);
-    });
-  }, true);      // capture: this runs before the house steps you inside, so the last outside frame can be kept
 }
 
 // ---- the card on the hall table ---------------------------------------------------------------------

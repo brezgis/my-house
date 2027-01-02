@@ -24,12 +24,12 @@
 //
 // Each robot is an Agent whose current task is a generator (see agent.js).
 
-import { Agent, weighted } from './agent.js';
+import { Agent, weighted } from 'shared/faculty/agent.js';
 import { Mover } from './nav.js';
 import { buildRobot, ROBOT_SPECS } from './models.js';
-import { attendVisitor, engageVisitor } from '../robokit/attend.js';
+import { attendVisitor, engageVisitor } from 'shared/robokit/attend.js';
 const ORDERS = ['fetch', 'deliver', 'demo', 'smores'];      // (seeing to something of hers: not held by her coming up)
-import { makeFaceLife, talkMouth } from '../robokit/face.js';
+import { makeFaceLife, talkMouth } from 'shared/robokit/face.js';
 import { menuFor, MENU } from './drinks.js';
 import { VOICE, ROOMS, HOURS, FACTS, POIS, AIMED, REGGIE, BANTER, NOD, timeWords, partOfDay } from './lines.js';
 
@@ -736,20 +736,22 @@ export class Robot extends Agent {
     engageVisitor(this.eng, this, { present: d < 16 && this.seen, x: v.x, z: v.z, fx: v.fx, fz: v.fz }, dt, { talking: H.talk.robot === this });      // (come up to, it waits on her: held, above)
     // 1. attention: hold still and face her while speaking with her
     const held = !this.engaged && this.held;
-    if ((this.engaged || held) && d < 12 && this.taskName !== 'deliver' && !(H.talk.robot !== this && (d < 2.4 || (v.speed > 1.2 && this.inHerWay())))) {      // (a remark does not stop it giving way)
+    if ((this.engaged || held) && d < 12 && this.taskName !== 'deliver' && !(H.talk.robot !== this && (d < 2.4 || this.pressed() || (v.speed > 1.2 && this.inHerWay())))) {      // (a remark does not stop it giving way, nor does she have to shove)
       if (this.aside.phase) this.resume();
       const lk = this.lookTarget?.() ?? v;
       m.v = Math.max(0, m.v - dt * 3);
-      if (H.host === this && d < 4.4 && H.talk.robot !== this && v.speed < 0.4) {      // (the host, who stays near her; still walking, she is the manners' business: below)
-        // she has come right up to it (or walked past it, blind) and stopped there: it eases back to a comfortable
-        // distance, still facing her, rather than standing on top of her until the moment passes. A glide, not a
-        // trip, so whatever it was on its way to is left as it was.
-        const dx = this.x - v.x, dz = this.z - v.z, step = Math.min(4.4 - d, dt * 1.4);
-        for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) {
-          const c = Math.cos(turn), s2 = Math.sin(turn), x = m.x + (dx * c - dz * s2) / d * step, z = m.z + (dx * s2 + dz * c) / d * step;
-          if (this.nav.freeAt(m.f, x, z, 2, true) && !H.blocked(this, x, z, 1.6)) { m.x = x; m.z = z; break; }      // (and not back into a colleague or a guest)
-        }
-      }
+      const eb = this.easeBack ??= { v: 0, a: null };
+      const back = H.host === this && d < 4.4 && H.talk.robot !== this && v.speed < 0.4 && !this.pressed();      // (the host, who stays near her; still walking, she is the manners' business: below)
+      // she has come right up to it (or walked past it, blind) and stopped there: it eases back to a comfortable
+      // distance, still facing her, rather than standing on top of her until the moment passes. A glide, not a
+      // trip, so whatever it was on its way to is left as it was: eased in and out, the one way, and only over
+      // floor its own plan would stand it on.
+      eb.v += ((back ? Math.min(1.2, (4.4 - d) * 1.5) : 0) - eb.v) * Math.min(1, dt * 3);
+      if (eb.v > 0.02 && d > 1e-3) {
+        const away = Math.atan2(this.x - v.x, this.z - v.z), step = eb.v * dt, ok = a => { const x = m.x + Math.sin(a) * step, z = m.z + Math.cos(a) * step; return this.nav.freeAt(m.f, x, z, m.need, true) && !H.blocked(this, x, z, 1.6); };      // (and not back into a colleague or a guest)
+        if (eb.a === null || Math.abs(Math.atan2(Math.sin(eb.a - away), Math.cos(eb.a - away))) > 1.3 || !ok(eb.a)) { eb.a = null; for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) if (ok(away + turn)) { eb.a = away + turn; break; } }
+        if (eb.a === null) eb.v = 0; else { m.x += Math.sin(eb.a) * step; m.z += Math.cos(eb.a) * step; m.y = this.nav.floorY(m.f, m.x, m.z); }
+      } else eb.a = null;
       m.faceTo(lk.x, lk.z, dt * 1.6);
     } else if (!this.outdoor) {
       if (this.engaged && d >= 12) { this.engagedUntil = 0; }
@@ -759,7 +761,7 @@ export class Robot extends Agent {
     } else {
       if (this.engaged && d >= 12) { this.engagedUntil = 0; }
       // keep out of her way: a robot she walks up to (and is not talking to) eases back
-      if (d < (H.host === this ? 3.2 : 4.5) && this.interruptible && H.now - this.lastBackoff > 2.5 && this.taskName !== 'step back') {
+      if ((d < (H.host === this ? 3.2 : 4.5) || this.pressed()) && this.interruptible && H.now - this.lastBackoff > 2.5 && this.taskName !== 'step back') {
         this.lastBackoff = H.now;
         const a = Math.atan2(this.x - v.x, this.z - v.z), s = this.politeSpot(v.x + Math.sin(a) * (KEEP + 1.5), v.z + Math.cos(a) * (KEEP + 1.5), 2.5);
         if (s) this.run('step back', this.stepBack(s.x, s.z), true);
@@ -870,6 +872,7 @@ export class Robot extends Agent {
   inHerWay() {
     const H = this.H, v = H.visitor;
     if (!v.present || v.outside || v.f !== this.f || v.seated) return 0;
+    if (this.pressed()) return 3;
     const rx = this.x - v.x, rz = this.z - v.z, d = Math.hypot(rx, rz);
     if (d > 10) return 0;
     if (v.speed > 1.2) {
@@ -880,12 +883,28 @@ export class Robot extends Agent {
     }
     return d < 2.4 || (d < 3.2 && H.host !== this && v.speed < 0.5) ? 3 : 0;      // (pressed up against her, even the host gives way)
   }
+  // She is still walking into it, stopped a step short of it (walk.js bodies): it gives way, if it can
+  pressed() { const v = this.H.visitor; return v.pressing === this && v.pressT > 0.35 && v.f === this.f; }
+  // Nowhere off her line (a passage, the end of an aisle): the nearest free floor further from her than it stands
+  // now, that it can get to without squeezing past her (call after nav.flood, as asideSpot does). Else it stays.
+  giveGround() {
+    const H = this.H, v = H.visitor, nav = this.nav, f = this.f, F = nav.floors[f], d0 = Math.hypot(this.x - v.x, this.z - v.z), R = Math.ceil(9 / nav.CELL);
+    let best = -1, bs = Infinity;
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      const c = nav.cellOf(this.x + dx * nav.CELL, this.z + dz * nav.CELL); if (c < 0 || F.door[c] >= 0 || !nav.free(f, c, 2, false)) continue;
+      const pd = nav.reachD(c); if (pd === Infinity || pd > 9) continue;
+      const dv = Math.hypot(nav.cx(c) - v.x, nav.cz(c) - v.z); if (dv < Math.max(d0 + 1.5, 3.6) || H.taken(this, f, nav.cx(c), nav.cz(c), 2.4)) continue;
+      const s = pd - Math.min(F.clear[c], 4) * 0.3 + (F.lane[c] === 2 || F.lane[c] === 3 ? 3 : 0);
+      if (s < bs) { bs = s; best = c; }
+    }
+    return best < 0 ? null : { x: nav.cx(best), z: nav.cz(best) };
+  }
   // Somewhere close by, off her line and out of the doorways, reachable in a straight step
   // (from whoever is passing: her, or a colleague in a narrow place; o has x, z and a heading dx, dz)
   asideSpot(kind, o = this.H.visitor, keep = 4.4) {
     const H = this.H, v = o, nav = this.nav, f = this.f, F = nav.floors[f], walking = true;          // (stopped, she still faces the way she was going)
     const lat0 = (this.x - v.x) * v.dz - (this.z - v.z) * v.dx, side0 = Math.sign(lat0) || (this.i % 2 ? 1 : -1);
-    nav.flood(f, this.x, this.z, 2, 24, v.x, v.z, Math.min(1.8, Math.hypot(this.x - v.x, this.z - v.z) - 0.3));      // where it can get to without squeezing past
+    nav.flood(f, this.x, this.z, 2, 24, v.x, v.z, Math.min(v === H.visitor ? 2.3 : 1.8, Math.hypot(this.x - v.x, this.z - v.z) - 0.3));      // where it can get to without squeezing past (her: no nearer than she would come herself)
     let best = -1, bs = -1e9;
     for (let j = 0; j < RADII.length; j++) for (let k = 0; k < 16; k++) {
       const r = RADII[j], a = (k / 16) * Math.PI * 2, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r, c = nav.cellOf(x, z);
@@ -929,7 +948,7 @@ export class Robot extends Agent {
     }
     a.x = p.x; a.z = p.z; a.hold = hold; a.kind = kind; a.t0 = H.now;
     const v = H.visitor, o = who ? who : v.present && v.f === this.f && !v.outside ? v : null;      // (the way round whoever it is making room for)
-    if (!(o ? this.goAvoiding(this.f, p.x, p.z, o.x, o.z, 1.8) || m.goTo(this.f, p.x, p.z) : m.goTo(this.f, p.x, p.z))) { this.resume(); return false; }
+    if (!(o ? this.goAvoiding(this.f, p.x, p.z, o.x, o.z, who ? 1.8 : 2.3) || m.goTo(this.f, p.x, p.z) : m.goTo(this.f, p.x, p.z))) { this.resume(); return false; }
     m.turnRate = 5;                                                                                   // (a brisk sidestep, not a slow about-turn)
     a.phase = GOING; H.events.asides = (H.events.asides ?? 0) + 1;
     return true;
@@ -1009,8 +1028,8 @@ export class Robot extends Agent {
     const badHold = a.phase === HOLD && (this.inLane() || Math.hypot(a.x - this.x, a.z - this.z) > 1.2);      // waiting in a doorway, or not where it meant to wait
     let turned = false;                                                                              // she has turned along an aisle, and the spot it is going to is now on her way
     if (a.phase === GOING && !a.who && v.present && v.f === this.f && v.speed > 0.6 && this.nav.laneAt(this.f, a.x, a.z) === 4) { const qx = a.x - v.x, qz = a.z - v.z, ah = qx * v.dx + qz * v.dz, lt = qx * v.dz - qz * v.dx; turned = ah > -1.5 && ah < 12 && Math.abs(lt) < 3.1; }
-    if (w && (a.phase === 0 || a.phase === BACK || stuckGoing || turned || (a.phase === HOLD && (w !== 3 || badHold))) && H.now - this.asideEnd > (a.phase ? 0.6 : 1.2) && (!turned || H.now - a.t0 > 0.8)) {
-      const p = this.asideSpot(w);
+    if (w && (a.phase === 0 || a.phase === BACK || stuckGoing || turned || (a.phase === HOLD && (w !== 3 || badHold || this.pressed()))) && H.now - this.asideEnd > (a.phase ? 0.6 : 1.2) && (!turned || H.now - a.t0 > 0.8)) {
+      const p = this.asideSpot(w) ?? (this.pressed() ? this.giveGround() : null);
       if (p && Math.hypot(p.x - this.x, p.z - this.z) > 0.8) { this.startAside(p, true, w !== 3, w); return; }
     }
     // in an aisle (round the kitchen island, a galley) when she comes into the room: leave it to her, by the far end

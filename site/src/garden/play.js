@@ -3,7 +3,7 @@
 // across, two swings on a long beam, and a sandbox with a half-built castle.
 
 import * as THREE from 'three';
-import { PAINT } from './tools.js';
+import { PAINT } from 'shared/grounds/tools.js';
 
 export const PLAY = { x: 62, z: 6, deck: 5.0 };
 

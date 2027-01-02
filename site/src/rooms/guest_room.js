@@ -2,8 +2,8 @@
 // north wall (X 27.85-30.25, swinging in); windows to the street (X 33-40.2) and north (Y 3-10.2).
 // Made up for someone expected: towels folded on the bed, chocolate on the pillow, a carafe of
 // water and flowers by the bed, a rack for the suitcase, pegs with hangers, a desk with a note.
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { upstairsProps } from './upstairs_hall.js';
 

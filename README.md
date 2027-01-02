@@ -72,25 +72,33 @@ garden there is also a way down to [Anna's Basement](https://github.com/brezgis/
 
 ## Run it
 
-There is no build step.
+There is no build step. The code that the four places share is in
+[annas-world-engine](https://github.com/brezgis/annas-world-engine), which comes along as the `engine/` folder when the
+repository is cloned with its submodules.
 
 ```sh
-git clone https://github.com/brezgis/my-house.git
+git clone --recurse-submodules https://github.com/brezgis/my-house.git
 cd my-house
-python3 -m http.server 8000 --directory site
-# open http://localhost:8000
+python3 -m http.server 8000
+# open http://localhost:8000/site/
 ```
+
+A file that is mentioned here and is not in `site/src/` is in `engine/src/` or `engine/tools/`.
+
+If `engine/` is empty, `git submodule update --init` fills it. Before a push, `python3 engine/tools/check.py` reads the
+code and opens the place at a number of views, and `python3 engine/tools/walk.py` walks a test route through it.
 
 ## How it is made
 
-The house is [three.js](https://threejs.org) (vendored in `site/vendor`) and plain ES modules.
+The house is [three.js](https://threejs.org) (vendored in `engine/vendor`) and plain ES modules.
 
 | Where | What it is |
 |---|---|
 | `site/src/house.js` | builds the house from the 1906 drawings, in feet |
 | `site/src/rooms/` | furnishes it, one file per room (see the README there) |
 | `site/src/garden.js`, `staff.js`, `sky.js`, `sound.js`, `toys.js` | the garden, the robots, the sky and weather, the music, and the things you can play with |
-| `tools/` | the screenshot and measuring scripts used while building |
+| `engine/src/` | what the four places share, such as the engine, the robots' bodies and the airship |
+| `engine/tools/` | the checks, the test walk and the screenshot and measuring scripts |
 
 ## Sources and credits
 

@@ -42,9 +42,10 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W } from './builder.js';
+import { W } from './options.js';
 import { F1 } from './house.js';
-import { makeKit, PAINT, GLOW, GLOW_WARM } from './garden/tools.js';
+import { makeKit, PAINT, GLOW, GLOW_WARM } from 'shared/grounds/tools.js';
+import { Ground } from './garden/ground.js';
 import { buildPond, pondLife, POND } from './garden/pond.js';
 import { buildPlay, playLife } from './garden/play.js';
 import { buildTreehouse, treehouseLife } from './garden/treehouse.js';
@@ -56,12 +57,12 @@ import { buildFrontWalk } from './garden/front_walk.js';
 import { buildChapel, chapelLife, CHAPEL } from './garden/chapel.js';
 import { creatures } from './garden/creatures.js';
 import { chaplain } from './garden/chaplain.js';
-import { wind, rng } from './garden/cards.js';
-import { makeFlames } from './flame.js';
-import { firewoodMaterials, ashMaterial, ashBed, Heap } from './kit/firewood.js';
+import { wind, rng } from 'shared/grounds/cards.js';
+import { makeFlames } from 'shared/flame.js';
+import { firewoodMaterials, ashMaterial, ashBed, Heap } from 'shared/kit/firewood.js';
 import { buildAirstop, airstopLife } from './garden/airstop.js';
 import { smoresLife } from './garden/smores.js';
-import { inPoly } from './garden/flora.js';
+import { inPoly } from 'shared/grounds/flora.js';
 import { ownPlants } from './garden/little_library.js';
 import { buildCellar } from './garden/cellar.js';
 
@@ -140,7 +141,7 @@ export const TREES = [
 ];
 
 export function plantGarden(B, items) {
-  const K = makeKit(B, items, TREES);
+  const K = makeKit(B, items, TREES, new Ground());
   K.extras = items.extras; K.ferns = [];
   const { G, F, r } = K;
   const px = X => X - W / 2;

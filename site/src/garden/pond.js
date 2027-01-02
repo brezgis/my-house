@@ -16,12 +16,17 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PAINT, GLOW_WARM } from './tools.js';
-import { rng } from './cards.js';
+import { PAINT, GLOW_WARM } from 'shared/grounds/tools.js';
+import { rng } from 'shared/grounds/cards.js';
 import { POND, at, outline, spanAt, sAt, depthAt, BRIDGE, BOULDERS } from './pond_shape.js';
-import { makeSchool, CAST } from './koi_school.js';
-import { makeKoi } from './koi.js';
+import { makeSchool, CAST } from 'shared/creatures/koi_school.js';
+import { makeKoi } from 'shared/creatures/koi.js';
+import { usePond } from 'shared/creatures/koi_pond.js';
+import * as pondShape from './pond_shape.js';
+import { sink as pondSink, U as pondU } from './pond_water.js';
 import { U, basinSheet, basinMesh, waterMesh } from './pond_water.js';
+
+usePond({ ...pondShape, sink: pondSink, U: pondU });
 
 export { POND };
 let sheet = null;                         // the basin's geometry, gathered during layout and built in pondLife()
@@ -379,7 +384,7 @@ export function pondLife(ctx, K) {
   // distance from anyone close by, dabble, up-end and preen, and sleep by the reeds after dark; each draws a little
   // wake. Live positions in window.__pond.ducks (the ducklings in creatures_more.js follow the brown one).
   const FT = 3.28084, loader = new GLTFLoader(new THREE.LoadingManager());      // (the pond's creatures load on a manager of their own: the threshold, main.js, waits on the default one)
-  const glb = id => new Promise((ok, bad) => loader.load(`assets/models/${id}/${id}.glb`, g => ok(g.scene), undefined, bad));
+  const glb = id => new Promise((ok, bad) => loader.load(`../site/assets/models/${id}/${id}.glb`, g => ok(g.scene), undefined, bad));
   const prep = (o, s, tint) => { o.scale.setScalar(FT * s); o.traverse(n => { if (n.isMesh) { n.castShadow = false; n.receiveShadow = true; if (tint) { n.material = n.material.clone(); n.material.color.multiply(new THREE.Color(tint)); } } }); return o; };
   const awake = () => !freeze && scene.visible && Math.hypot(cam.x - P.x, cam.z - P.z) < 110;      // nothing moves while nobody is near the pond
   const pads = () => K.lilyPads ?? [];

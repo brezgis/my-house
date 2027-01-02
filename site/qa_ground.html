@@ -1,16 +1,16 @@
-<!doctype html><meta charset="utf-8"><title>ground-floor QA checker</title>
+<!doctype html><html data-world="house"><meta charset="utf-8"><title>ground-floor QA checker</title>
 <!-- Throwaway static checker for the ground floor (and the library). Builds the house and the
      furniture headlessly and lists: interpenetrating pieces, things in door swings / in front of
      doorways, things through walls or trim, floating things, picture overlaps, coplanar faces,
      walk-through solids and route clearance. Run:
        google-chrome --headless=new --dump-dom --virtual-time-budget=60000 http://.../qa_ground.html
      ?only=living,hall  restricts the report to those areas. -->
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="importmap">{ "imports": { "three": "../engine/vendor/three/three.module.min.js", "three/addons/": "../engine/vendor/three/addons/", "shared/": "../engine/src/" } }</script>
 <pre id="out">running</pre>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder, wx, wz } from './src/builder.js';
+import { Builder, wx, wz } from 'shared/builder.js';
 import { buildHouse, F1, F2 } from './src/house.js';
 import { furnish } from './src/furnish.js';
 const OUT = []; const log = s => OUT.push(s);
@@ -87,7 +87,7 @@ const ov = (a, b) => [Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), Math.min(a.y1
 
 // ---- models: real bounds, as life.js computes them ---------------------------------------------
 const FT = 3.28084, loader = new GLTFLoader(), cache = new Map();
-const load = id => { if (!cache.has(id)) cache.set(id, new Promise((ok, bad) => loader.load(`assets/models/${id}/${id}.gltf`, g => ok(g.scene), undefined, bad))); return cache.get(id); };
+const load = id => { if (!cache.has(id)) cache.set(id, new Promise((ok, bad) => loader.load(`../site/assets/models/${id}/${id}.gltf`, g => ok(g.scene), undefined, bad))); return cache.get(id); };
 const modelBoxes = [];
 await Promise.all(items.models.map(async (m, i) => {
   let src; try { src = await load(m.id); } catch (e) { log(`MODEL LOAD FAIL ${m.id}`); return; }

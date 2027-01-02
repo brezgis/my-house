@@ -8,14 +8,14 @@
 //   ?stafftime=N                        run the household N seconds before the first frame
 //   ?staffseed=N                        fix the dice
 //
-// Files: staff/nav.js (walkable grid, A*, path following), staff/agent.js (tasks
+// Files: staff/nav.js (walkable grid, A*, path following), engine faculty/agent.js (tasks
 // as generators), staff/robots.js (the policy), staff/roomba.js, staff/talk.js
 // (the conversation card), staff/drinks.js (menu and glassware), staff/models.js
-// (bodies), staff/lines.js (what they say), staff/bubbles.js (speech bubbles).
+// (bodies), staff/lines.js (what they say), shared/robokit/bubbles.js (speech bubbles).
 
 import { makeNav } from './staff/nav.js';
-import { makeBubbles } from './staff/bubbles.js';
-import { makeTalk } from './staff/talk.js';
+import { makeBubbles } from 'shared/robokit/bubbles.js';
+import { makeTalk } from 'shared/faculty/talk.js';
 import { useThree } from './staff/models.js';
 import { useThreeDrinks, buildDrink, setFill, MENU, GARDEN_GIFTS } from './staff/drinks.js';
 import { Robot } from './staff/robots.js';
@@ -23,8 +23,8 @@ import { Roomba } from './staff/roomba.js';
 import { makeOutdoor } from './staff/outdoor.js';
 import { Gardener, gardenSpots } from './staff/gardeners.js';
 import { POIS } from './staff/lines.js';
-import { rngFrom } from './staff/agent.js';
-import { shuffle } from './shuffle.js';
+import { rngFrom } from 'shared/faculty/agent.js';
+import { shuffle } from 'shared/engine/shuffle.js';
 
 const PLAN_W = 43.33;
 const wx = X => X - PLAN_W / 2, wz = Y => -Y;
@@ -43,7 +43,7 @@ export function hireStaff(ctx) {
   const H = {
     ctx, nav, group, THREE, now: 0, dt: 1 / 60, rnd: rngFrom(seed), day: ctx.day,
     bubbles: makeBubbles(THREE, camera, headless),
-    visitor: { present: false, since: 0, outside: false, outSince: 0, x: 0, y: 0, z: 0, f: 0, fx: 0, fz: -1, speed: 0, dx: 0, dz: -1, px: 0, pz: 0, room: null, roomSince: 0, poi: null, poiSince: 0, aimed: null, holding: null },
+    visitor: { present: false, pressing: null, pressT: 0, since: 0, outside: false, outSince: 0, x: 0, y: 0, z: 0, f: 0, fx: 0, fz: -1, speed: 0, dx: 0, dz: -1, px: 0, pz: 0, room: null, roomSince: 0, poi: null, poiSince: 0, aimed: null, holding: null },
     // what the household remembers about this visit
     mem: { greeted: false, met: new Set(), asked: new Set(), rooms: new Set(), drinks: [], lastDrink: null, finished: false, lastSip: -1e9, toldDark: false },
     robots: [], gardeners: [], cats: [], roomba: null, out, spots: {}, empties: [],
@@ -99,7 +99,8 @@ export function hireStaff(ctx) {
     const v = H.visitor, sx = self.x, sz = self.z;
     if (v.present && v.f === self.f) {
       const attending = self === H.host || self.carrying, d = Math.hypot(v.x - x, v.z - z);
-      if (d < r + (self instanceof Robot && !attending ? 2.2 : 0.35) && d < Math.hypot(v.x - sx, v.z - sz) + 0.05) return true;
+      const giving = self instanceof Robot && self.aside?.phase === 1 && !self.aside.who;      // (on its way out of her way: round her, as near as she would come herself, not waiting on her to go first)
+      if (d < (giving ? 2.2 : r + (self instanceof Robot && !attending ? 2.2 : 0.35)) && d < Math.hypot(v.x - sx, v.z - sz) + 0.05) return true;
     }
     if (self instanceof Robot) {
       for (const o of H.robots) if (o !== self && o.f === self.f) { const d = Math.hypot(o.x - x, o.z - z); if (d < r + 0.3 && d < Math.hypot(o.x - sx, o.z - sz) + 0.05) return true; }
@@ -306,31 +307,26 @@ export function hireStaff(ctx) {
   H.robots.forEach((r, i) => { r.m.yaw = i * 2; });
 
   // ---- Bodies the visitor cannot walk through ----------------------------------------------------
-  // One collider per character, moved every frame (marked staff, so our own plans ignore them). If she
-  // is pressed against one, the character glides aside rather than pinning her.
+  // One collider per character, moved every frame (marked staff, so our own plans ignore them), and a round
+  // body for the walker (walk.js bodies): she slows as she comes up to one and stops a polite step short, never
+  // against the box. Nobody is shoved: if she keeps walking into one, it gives way by its own manners, along its
+  // own plan to a free place, at its own pace (robots.js manners, roomba.js), or stands its ground if there is none.
   const bodies = [...H.robots, ...H.gardeners, H.roomba].map(a => {
     const r = a === H.roomba ? 0.55 : a.key === 'fig' ? 0.55 : a.key === 'barty' ? 0.7 : 0.85;
     const box = { x0: 0, x1: 0, y0: -100, y1: -99, z0: 0, z1: 0, staff: true };
     ctx.colliders.push(box);
-    return { a, r, box };
+    return { a, r, box, soft: { x: 0, z: 0, r: a === H.roomba ? 1.9 : 2.5, y0: -100, y1: -99, off: true, who: a } };
   });
-  function bodiesUpdate(dt) {
-    const v = H.visitor;
-    for (const { a, r, box } of bodies) {
+  let softOn = null;
+  function bodiesUpdate() {
+    const w = ctx.walker;
+    if (w?.bodies && softOn !== w) { softOn = w; for (const b of bodies) if (!w.bodies.includes(b.soft)) w.bodies.push(b.soft); }
+    for (const { a, r, box, soft } of bodies) {
       const m = a.m, y = m.y;
-      if (a.taskName === 'demo' && !demo) { box.y0 = -100; box.y1 = -99; continue; }
+      if (a.taskName === 'demo' && !demo) { box.y0 = -100; box.y1 = -99; soft.off = true; continue; }
       box.x0 = m.x - r; box.x1 = m.x + r; box.z0 = m.z - r; box.z1 = m.z + r;
       if (a === H.roomba) { box.y0 = y; box.y1 = y + 1.6; } else { box.y0 = y + 0.6; box.y1 = y + a.spec.hover + 0.8; }
-      if (!v.present || Math.abs(v.y - y) > 3) continue;
-      const dx = m.x - v.x, dz = m.z - v.z, d = Math.hypot(dx, dz), want = r + 0.72 + 0.4;
-      if (d >= want || d < 1e-3) continue;
-      const nv = a.outdoor ? out : nav, need = a.outdoor ? 1.2 : a === H.roomba ? 1 : 2;      // (Reginald is small enough to tuck in by a door frame)
-      const step = Math.min(want - d, dt * 2.5);
-      for (const turn of [0, 0.8, -0.8, 1.6, -1.6]) {
-        const c = Math.cos(turn), s2 = Math.sin(turn), ux = (dx * c - dz * s2) / d, uz = (dx * s2 + dz * c) / d;
-        const x = m.x + ux * step, z = m.z + uz * step;
-        if (nv.freeAt(m.f, x, z, need, true)) { m.x = x; m.z = z; H.events.glides = (H.events.glides ?? 0) + 1; break; }
-      }
+      soft.x = m.x; soft.z = m.z; soft.y0 = box.y0; soft.y1 = box.y1; soft.off = false;
     }
   }
 
@@ -347,6 +343,7 @@ export function hireStaff(ctx) {
     if (!present) { v.room = null; return; }
     v.x = w.pos.x; v.y = w.pos.y; v.z = w.pos.z; v.f = nav.floorOf(w.pos.y + 0.5);
     v.fx = -Math.sin(w.yaw); v.fz = -Math.cos(w.yaw); v.seated = w.seated;
+    v.pressing = w.pressing?.who ?? null; v.pressT = v.pressing ? w.pressT : 0;      // still walking into one of us, stopped short (walk.js bodies)
     // how fast, and which way, she is actually walking (smoothed; the way she faces may differ)
     { const ddx = v.x - v.px, ddz = v.z - v.pz, L = Math.hypot(ddx, ddz), sp = L > 6 ? 0 : L / Math.max(H.dt, 1e-3); v.speed = v.speed * 0.8 + sp * 0.2; if (L > 1e-4 && sp > 0.4) { v.dx = v.dx * 0.6 + (ddx / L) * 0.4; v.dz = v.dz * 0.6 + (ddz / L) * 0.4; const k = Math.hypot(v.dx, v.dz) || 1; v.dx /= k; v.dz /= k; } v.px = v.x; v.pz = v.z; }
     const room = nav.roomAt(v.x, v.y + 0.5, v.z)?.name ?? null;
@@ -415,7 +412,7 @@ export function hireStaff(ctx) {
     for (const g of H.gardeners) g.update(dt, H.now, draw && near(g));
     H.roomba.update(dt, H.now);
     H.talk.update();
-    holdUpdate(); emptiesUpdate(); bodiesUpdate(dt);
+    holdUpdate(); emptiesUpdate(); bodiesUpdate();
     if (H.host && ![...H.robots, ...H.gardeners].some(r => r === H.host && ['host', 'greet', 'fetch', 'deliver', 'clear'].includes(r.taskName))) H.host = null;
   }
 

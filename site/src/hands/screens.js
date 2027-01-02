@@ -9,7 +9,7 @@
 // the one in the mailbox by the gate (guestbook.js), and a line signed there goes into it.
 
 import { makeShell, MENU } from './shell.js';
-import { peek, refresh, onChange, sendNote, markRead, state as gb } from '../guestbook.js';
+import { peek, refresh, onChange, sendNote, markRead, state as gb } from 'shared/guestbook.js';
 import { owns } from '../catalogue/owned.js';
 
 const CSS = `

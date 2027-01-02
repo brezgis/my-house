@@ -8,9 +8,9 @@
 // card; closing the card shuts the door. After posting a note the flag goes down.
 
 import * as THREE from 'three';
-import { PAINT } from './tools.js';
+import { PAINT } from 'shared/grounds/tools.js';
 import { place, buildPart, swinger, ownPlants } from './little_library.js';
-import { open as openGuestbook, peek, onChange, state as gb } from '../guestbook.js';
+import { open as openGuestbook, peek, onChange, state as gb } from 'shared/guestbook.js';
 
 const AT = { x: 7.6, z: 70.8, yaw: -0.25 };       // the door looks down the way in, a little toward the lane
 const Y0 = 3.42, R = 0.285, L = 0.86;               // the floor of the box, the radius of its arched top, half its length

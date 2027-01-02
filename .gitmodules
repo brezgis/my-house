@@ -1,0 +1,4 @@
+[submodule "engine"]
+	path = engine
+	url = https://github.com/brezgis/annas-world-engine.git
+	branch = main

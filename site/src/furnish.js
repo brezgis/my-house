@@ -4,7 +4,7 @@
 // with the kit (src/kit.js). Collected pieces (models), pictures, rugs and
 // screens are listed for life.js to load after the house itself appears.
 
-import { makeKit } from './kit.js';
+import { makeKit } from 'shared/kit.js';
 import living from './rooms/living.js';
 import hall from './rooms/hall.js';
 import dining from './rooms/dining.js';

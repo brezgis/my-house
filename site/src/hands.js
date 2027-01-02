@@ -6,7 +6,7 @@
 //   hands/carry.js        pick up, carry in the left hand, turn over (R), bite (B), set down (E)
 //   hands/things.js       what can be handled and the line each has; the drawn snacks
 //   hands/place.js        where a thing may be set down (pure; tested by node)
-//   hands/aim.js          which book is under the centre of view (pure)
+//   engine books/aim.js     which book is under the centre of view (pure)
 //   hands/bookcontent.js  what a book holds: a verified public-domain passage (quotes.js) or
 //                         something the house left in it (notes.js); never an invented quotation
 //   hands/screens.js      the book card and the three computers; hands/shell.js the shell (pure)
@@ -85,7 +85,7 @@ export function setupHands(ctx) {
     clearInterval(wait);
     idle(() => {
       carry = import('./hands/carry.js').then(m => { m.setupCarry(ctx, api); api.ready = true; }).catch(e => console.warn('hands: carry', e));
-      const tryIndex = () => { if (!books.length) return; if (!books.some(b => b.rec)) return setTimeout(tryIndex, 1000); import('./hands/aim.js').then(m => { index = m.makeBookIndex(books); }); };
+      const tryIndex = () => { if (!books.length) return; if (!books.some(b => b.rec)) return setTimeout(tryIndex, 1000); import('shared/books/aim.js').then(m => { index = m.makeBookIndex(books); }); };
       tryIndex();
       if (HOOK) carry.then(() => hooks().catch(e => console.warn('hands: hook', e)));
     });

@@ -5,10 +5,11 @@
 // its folds, with the bar along its foot. What is drawn stays drawn on the next visit (kept in this browser).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { local } from 'shared/engine/store.js';
 
 export function setupDrapes({ scene, materials, life, list, flash, onChange }) {
-  const saved = (() => { try { return new Set(JSON.parse(localStorage.getItem('drapes') ?? '[]')); } catch { return new Set(); } })();
-  const save = () => { try { localStorage.setItem('drapes', JSON.stringify(all.map((d, i) => (d.to ? i : -1)).filter(i => i >= 0))); } catch { /* private window */ } };
+  const saved = (() => { try { return new Set(JSON.parse(local.getItem('drapes') ?? '[]')); } catch { return new Set(); } })();
+  const save = () => { try { local.setItem('drapes', JSON.stringify(all.map((d, i) => (d.to ? i : -1)).filter(i => i >= 0))); } catch { /* private window */ } };
   const all = [], moving = new Set(), p = new THREE.Vector3();
   list.forEach((d, i) => {
     const mat = materials[d.mat] ?? materials.make?.(d.mat) ?? materials.drape, group = new THREE.Group();

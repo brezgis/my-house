@@ -22,16 +22,14 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAINT } from './tools.js';
+import { PAINT } from 'shared/grounds/tools.js';
 import { place, buildPart, ownPlants } from './little_library.js';
-import { rng } from './cards.js';
-import { drawSkylightGlass, EYE, CAPTION } from './skylight_glass.js';
+import { rng } from 'shared/grounds/cards.js';
+import { placeUrl } from 'shared/places.js';
+import { drawSkylightGlass, EYE, CAPTION } from 'shared/skylight_glass.js';
 
-// The paired Tailscale previews serve each site's working tree at its own port.
-function basementAddress() {
-  const local = location.port === '8791' && /^(localhost|\[::1\]|[\d.]+|.+\.ts\.net)$/.test(location.hostname);
-  return local ? location.protocol + '//' + location.hostname + ':5193/' : 'https://basement.brezgis.com/site/';
-}
+// The basement has an address of its own (shared/places.js).
+const basementAddress = () => placeUrl('basement');
 
 // ---- The bulkhead: where, and how big -------------------------------------------------------------------------
 // Its frame: x across (+x away from the office wall), y up, z out from the wall. Its back stands on the brick

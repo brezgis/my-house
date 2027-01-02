@@ -1,5 +1,5 @@
-<!doctype html><meta charset="utf-8"><base href="../../"><title>gardener test</title>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+<!doctype html><html data-world="house"><meta charset="utf-8"><base href="./"><title>gardener test</title>
+<script type="importmap">{ "imports": { "three": "../engine/vendor/three/three.module.min.js", "three/addons/": "../engine/vendor/three/addons/", "shared/": "../engine/src/" } }
 </script>
 <style>body { font: 13px/1.4 ui-monospace, monospace; margin: 16px; } pre { white-space: pre-wrap; }</style>
 <pre id="out">running</pre>
@@ -14,13 +14,13 @@
 //   ?order=lemonade  she asks for it at the first chance (with ?inside= she is indoors when it comes)
 //   ?stay=terrace  she steps out onto the terrace and stays there (ground the gardeners cannot reach)
 import * as THREE from 'three';
-import { Builder } from './src/builder.js';
+import { Builder } from 'shared/builder.js';
 import { buildHouse } from './src/house.js';
 import { furnish } from './src/furnish.js';
 import { makeMaterials } from './src/materials.js';
 import { bringToLife } from './src/life.js';
 import { plantGarden, TREES } from './src/garden.js';
-import { makeTrees } from './src/trees.js';
+import { makeTrees } from 'shared/trees.js';
 
 const Q = new URLSearchParams(location.search), out = document.getElementById('out');
 const errors = [];
@@ -425,7 +425,7 @@ if (AIRTEST) {
 // The oak's limbs as treehouse_bits.js grows them again must be where trees.js drew them. Then every seat and thing.
 if (TREEHOUSETEST) {
   L.length = 0;
-  const { TREEHOUSE } = await import('./src/garden/treehouse.js'), { oakBones } = await import('./src/garden/treehouse_bits.js'), { Walker } = await import('./src/walk.js'), GM = await import('./src/garden.js');
+  const { TREEHOUSE } = await import('./src/garden/treehouse.js'), { oakBones } = await import('./src/garden/treehouse_bits.js'), { Walker } = await import('shared/walk.js'), GM = await import('./src/garden.js');
   const K = TREEHOUSE.kit, TH = K?.treehouse, TX = TREEHOUSE.x, TZ = TREEHOUSE.z, D = TREEHOUSE.deck;
   let bad = 0; const fail = s => { bad++; L.push('  PROBLEM ' + s); };
   if (!TH) fail('the treehouse was not built');

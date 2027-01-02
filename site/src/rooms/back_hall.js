@@ -3,8 +3,9 @@
 //   Three ways through it stay open: from the hall (X 20.5-23.6), to the office door
 //   (X 20.1-22.8 on the back wall; nothing within 3 ft of it), and to the pantry opening
 //   (Y 18.3-21.1 on the north side, X 27.4; nothing within 3 ft of it).
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import * as THREE from 'three';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { props } from './trinkets.js';
 
@@ -34,9 +35,21 @@ export default function (kit) {
     g.fillStyle = '#3a3530'; g.font = `${h * 0.06}px Georgia, serif`; g.fillText('your neighborhood grocery store', w / 2, h * 0.5);
     g.strokeStyle = '#3a3530'; g.lineWidth = 2; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(w * (0.22 + i * 0.14), h * 0.85); g.lineTo(w * (0.25 + i * 0.13), h * 0.62); g.lineTo(w * (0.3 + i * 0.13), h * 0.85); g.stroke(); }
   };
-  pack(b, 0.75, 0.42, 1.69, 0.95, 0.5, 0.95, 'c#b08a5a/0.9', tj);
+  // (a paper grocery bag, not a box: its narrow sides folded in along a crease, its top open and a little splayed, the
+  // kraft paper darker inside)
+  { const X = 0.75, Y = 0.42, Z = 1.69, W = 0.95, D = 0.5, H = 0.95, fl = 0.03, gus = 0.13, P3 = [], P3in = [];
+    const pt = (sx, sy, t, inset = 0) => [X + sx * (W / 2 + fl * t - inset * t), Y + sy * (D / 2 + fl * t * 0.6), Z + H * t + (t ? 0.012 * Math.sin(sx * 2.1 + sy * 3.3) : 0)];
+    const crease = (sx, t) => [X + sx * (W / 2 + fl * t - gus * t), Y, Z + H * t - (t ? 0.03 : 0)];
+    const quad = (a, c, d, e) => { for (const v of [a, c, d, a, d, e]) P3.push(...v); for (const v of [a, d, c, a, e, d]) P3in.push(...v); };
+    quad(pt(-1, 1, 0), pt(1, 1, 0), pt(1, 1, 1), pt(-1, 1, 1));                 // front
+    quad(pt(1, -1, 0), pt(-1, -1, 0), pt(-1, -1, 1), pt(1, -1, 1));             // back
+    for (const sx of [-1, 1]) { const A = sx > 0 ? 1 : -1, f0 = pt(sx, A, 0), f1 = pt(sx, A, 1), b0 = pt(sx, -A, 0), b1 = pt(sx, -A, 1), c0 = crease(sx, 0), c1 = crease(sx, 1);
+      quad(f0, c0, c1, f1); quad(c0, b0, b1, c1); }                              // each side, folded in along its crease
+    quad(pt(-1, -1, 0), pt(1, -1, 0), pt(1, 1, 0), pt(-1, 1, 0));               // the bottom
+    for (const [list, mat] of [[P3, 'c#b08a5a/0.9'], [P3in, 'c#7a5c3a/0.95']]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); g.computeVertexNormals(); P.put(b, mat, g); }
+    sign(b, X, Y + D / 2 + fl * 0.3 + 0.006, Z + H * 0.48, W * 0.94, H * 0.9, tj, { tilt: 0 }); }
   for (const sy of [-1, 1]) P.tube(b, 'c#a07a4c/0.9', [[0.58, 0.42 + sy * 0.22, 2.6], [0.6, 0.42 + sy * 0.25, 2.84], [0.75, 0.42 + sy * 0.27, 2.94], [0.9, 0.42 + sy * 0.25, 2.84], [0.92, 0.42 + sy * 0.22, 2.6]], 0.014);      // its two paper handles
-  P.bouquet(b, 0.75, 0.42, 2.3, 0.75, ['c#f2c14a/0.8', 'c#f2ead8/0.8', 'c#e8a0a8/0.8'], 31, 9, 0.2);
+  P.bouquet(b, 0.75, 0.42, 2.1, 0.95, ['c#f2c14a/0.8', 'c#f2ead8/0.8', 'c#e8a0a8/0.8'], 31, 9, 0.2);
   P.hat(b, -0.65, 0.52, 1.69, 'wool#7a3b5e', 'c#c9c0ac/0.8');                          // somebody's hat, put down on the way in
   // Mishima in the morning mist, between two sconces
   picture(b, 'hiroshige_mishima_mist', 0, 5.0, 2.0, 1.28, { frame: OAK, border: 0.08, mat: 0.12 });

@@ -12,7 +12,7 @@
 // never between her and the great window; turns to her when spoken to; holds still while it speaks.
 // It lights the candles at dusk and snuffs them in the morning if she is about (through the candles'
 // own switches, so the house remembers them as it does every candle). It talks through the staff's
-// speech bubbles and conversation card (staff/bubbles.js, staff/talk.js), E to talk, three lines a card.
+// speech bubbles and conversation card (shared/robokit/bubbles.js, staff/talk.js), E to talk, three lines a card.
 //
 // Cost: six draw calls (body, face, ring, two hands, a taper flame shown only while lighting), about
 // 4k triangles; no lights; casts no shadow. It is built the first time anyone comes within 120 ft, and
@@ -24,6 +24,7 @@ import { CHAPEL } from './chapel.js';
 import { paint, solid, makeFace, useThree } from '../staff/models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SAY from './chaplain_lines.js';
+import { local } from 'shared/engine/store.js';
 
 // ---- the room (world feet; the numbers are chapel.js's) ------------------------------------------
 const CX = CHAPEL.x, FL = CHAPEL.floor;
@@ -60,8 +61,8 @@ function betweenHerAndWindow(vx, vz, x, z, pad) {
   return inside || segDist(x, z, vx, vz, ax, WIN.z) < pad || segDist(x, z, vx, vz, bx, WIN.z) < pad;
 }
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(`${KEY}.${k}`); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(`${KEY}.${k}`, JSON.stringify(v)); } catch { /* a private window: forgotten next time */ } },
+  get(k, d) { try { const v = local.getItem(`${KEY}.${k}`); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { local.setItem(`${KEY}.${k}`, JSON.stringify(v)); } catch { /* a private window: forgotten next time */ } },
 };
 
 // ---- the body ------------------------------------------------------------------------------------
@@ -176,7 +177,7 @@ export function chaplain(ctx, K) {
   async function connect() {
     H = staffH();
     if (!H) {
-      const [{ makeBubbles }, { makeTalk }] = await Promise.all([import('../staff/bubbles.js'), import('../staff/talk.js')]);
+      const [{ makeBubbles }, { makeTalk }] = await Promise.all([import('shared/robokit/bubbles.js'), import('shared/faculty/talk.js')]);
       if (staffH()) { H = staffH(); } else {
         H = { now: 0, own: true, visitor: { present: false, f: 0, x: 0, z: 0 }, events: { choices: 0, asks: 0 }, bubbles: makeBubbles(THREE, ctx.camera, headless) };
         H.talk = makeTalk(H, headless);

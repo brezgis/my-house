@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FT, Walk, Flight, wingPair, turnTo, wrapA, ease } from './creatures.js';
-import { rng } from './cards.js';
+import { rng } from 'shared/grounds/cards.js';
 import { POND, at as pondAt, sAt as pondS, depthAt } from './pond_shape.js';
 import { ISLAND, islandEdge } from '../garden.js';
 

@@ -22,14 +22,14 @@
 // things, the lights, and the swing, which moves) is one mesh of its own.
 
 import * as THREE from 'three';
-import { PAINT } from './tools.js';
+import { PAINT } from 'shared/grounds/tools.js';
 import { place, buildPart, swinger } from './little_library.js';
 import { PLAY } from './play.js';
 import { POND } from './pond.js';
 import { POT } from './potager.js';
 import { CHAPEL } from './chapel.js';
 import { oakBones, inWood, isPaint, Sheet, quad, netPatch, makeMovers, drawSheet, drawGlow, prep, paintColour, RECT, BOOKS } from './treehouse_bits.js';
-import { softBox, pillow, sheet as cloth } from '../kit/geom.js';      // the house's own soft shapes (cushions, pillows, cloth)
+import { softBox, pillow, sheet as cloth } from 'shared/kit/geom.js';      // the house's own soft shapes (cushions, pillows, cloth)
 
 export const TREEHOUSE = { x: 106, z: 29, deck: 15 };
 const TX = TREEHOUSE.x, TZ = TREEHOUSE.z, D = TREEHOUSE.deck;
@@ -417,7 +417,7 @@ function build(K, opts) {
     {
       const x = 4.2, y = R - 1.75, z = ZC;
       tube(IRON, [x, R - 0.95, z], [x, y + 0.75, z], 0.015, 3, false); lantern(x, y, z, x, z);
-      K.lamp(TX + x, y + 0.2, TZ + z, 0.3, 'lamp');
+      K.lamp(TX + x, y + 0.2, TZ + z, 0.3, 'lamp'); K.lamps.at(-1).halo = 0.45;      // (the soft glow round its glass, lighting.js makeHalos: seen from the lawn through the doors and the window)
     }
     // a shelf with a jar of pencils, a toy boat and a pine cone; a yellow jacket on its hook by the door; a string of paper flags
     {
@@ -484,13 +484,13 @@ function build(K, opts) {
   for (const [x, y, z] of jars) {
     const g = new THREE.LatheGeometry([[0.01, 0], [0.14, 0.03], [0.14, 0.38], [0.1, 0.46], [0.01, 0.48]].map(([r, h]) => new THREE.Vector2(r, h)), 8); g.translate(TX + x, y + 0.02, TZ + z); glow(g);
     cyl(BRASS, x, y + 0.48, y + 0.54, z, 0.105, 0.105, 8);
-    K.lamp(TX + x, y + 0.3, TZ + z, 0.22, 'lamp');      // (they glowed but lit nothing: the deck was black after dark)
+    K.lamp(TX + x, y + 0.3, TZ + z, 0.22, 'lamp'); K.lamps.at(-1).halo = 0.4;      // (they glowed but lit nothing: the deck was black after dark)
   }
   {
     const ze = ZC - HE + 0.1, y = roofY(ze) - 0.3, pts = sagged([RX0 + 0.35, y, ze], [RX1 - 0.35, y, ze], 0.25, 16);
     rope(CABLE, pts, 0.012, 3);
     for (let i = 1; i < pts.length - 1; i += 2) { const g = new THREE.SphereGeometry(0.13, 8, 5); g.scale(1, 1.2, 1); g.translate(TX + pts[i][0], pts[i][1] - 0.2, TZ + pts[i][2]); glow(g); }
-    for (const k of [4, 12]) K.lamp(TX + pts[k][0], pts[k][1] - 0.3, TZ + pts[k][2], 0.25, 'lamp');      // the string's light on the boards under it, from two points along it
+    for (const k of [4, 12]) { K.lamp(TX + pts[k][0], pts[k][1] - 0.3, TZ + pts[k][2], 0.25, 'lamp'); K.lamps.at(-1).halo = 0.55; }      // the string's light on the boards under it, from two points along it
   }
 
   // ---- the net, slung beside the balcony from a spar hung off the great limb ------------------------------------------

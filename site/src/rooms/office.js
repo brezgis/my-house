@@ -1,8 +1,8 @@
 // Office, in the downstairs bedroom  (X 19.5-30.6, Y 22.8-39.2)
 //   The door from the back hall is at X 20.1-22.8 on the east wall and swings in: nothing
 //   stands within 3 ft of it (X 20.1-22.8, Y 22.8-25.8).
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { props, DRAWN } from './trinkets.js';
 

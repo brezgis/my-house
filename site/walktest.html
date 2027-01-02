@@ -1,11 +1,11 @@
-<!doctype html><meta charset="utf-8"><title>walk test</title>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<!doctype html><html data-world="house"><meta charset="utf-8"><title>walk test</title>
+<script type="importmap">{ "imports": { "three": "../engine/vendor/three/three.module.min.js", "three/addons/": "../engine/vendor/three/addons/", "shared/": "../engine/src/" } }</script>
 <pre id="out">running</pre>
 <script type="module">
 import * as THREE from 'three';
-import { Builder } from './src/builder.js';
+import { Builder } from 'shared/builder.js';
 import { buildHouse } from './src/house.js';
-import { Walker } from './src/walk.js';
+import { Walker } from 'shared/walk.js';
 const B = new Builder(); const { surfaces, spawn, doors } = buildHouse(B);
 const openAll = on => { for (const d of doors) if (!d.fixed) d.stop.off = on; };
 const cam = new THREE.PerspectiveCamera(); const dom = document.createElement('canvas');

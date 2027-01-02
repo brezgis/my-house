@@ -2,7 +2,7 @@
 // with no camera or location data). The frames are drawn onto shared label sheets as the house is put together;
 // each is drawn again when its photograph has arrived. A photo that fails to
 // load leaves the frame with its drawn stand-in.
-import { dressed } from './engine/load.js';
+import { dressed } from 'shared/engine/load.js';
 
 const N = 14;
 const one = i => new Promise(ok => {

@@ -8,7 +8,7 @@
 // through the gate the orchard and the beehives (hives.js).
 
 import * as THREE from 'three';
-import { PAINT, GLOW } from './tools.js';
+import { PAINT, GLOW } from 'shared/grounds/tools.js';
 import { buildHives } from './hives.js';
 import { buildPuddle } from './puddle.js';
 import { ownPlants, place, buildPart, swinger } from './little_library.js';

@@ -14,7 +14,7 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, solid, makeFace, useThree } from '../staff/models.js';
-import { makeShell, roll } from '../robokit/shell.js';
+import { makeShell, roll } from 'shared/robokit/shell.js';
 
 let THREE;
 export function useThreeBodies(T) { THREE = T; useThree(T); }

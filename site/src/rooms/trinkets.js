@@ -2,8 +2,8 @@
 // built props the ground-floor rooms and the library share (exported as props()).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from '../kit.js';
-import { wx, wz } from '../builder.js';
+import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { photoDraw, nextPhoto, PHOTOS, photosReady } from '../photos.js';
 
@@ -213,14 +213,29 @@ export function props(kit) {
   };
   const vase = (f, x, y, z, tall, mat, kind = 'jug', wide = 0.4) => lathe(f, mat, x, y, z, VASES[kind].map(([r, h]) => [r * tall * wide, h * tall]), 24);
   // Flowers in a vase: a few stems with soft heads
+  // A tulip's head: a tall closed cup of three petals, their tips a little apart, a hand taller than it is wide.
+  function tulipHead(s, lean, dir) {
+    const g = new THREE.LatheGeometry([[0.02, 0], [0.3, 0.06], [0.52, 0.3], [0.56, 0.55], [0.46, 0.8], [0.26, 0.97], [0, 1.02]].map(([r, h]) => new THREE.Vector2(r * s, h * s * 1.9)), 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), t = py / (s * 1.9), a = Math.atan2(pz, px), lobe = Math.max(0, Math.cos(3 * a)), k = Math.max(0, (t - 0.45) / 0.55);
+      const rr = 1 - 0.22 * k * (1 - lobe) + 0.1 * k * lobe * (1 - k);      // drawn in between the petals, and each petal's edge standing a little proud
+      p.setXYZ(i, px * rr, py + s * 0.34 * k * k * lobe, pz * rr); }
+    g.computeVertexNormals(); g.rotateZ(lean * Math.cos(dir)); g.rotateX(-lean * Math.sin(dir));
+    return zUp(g);
+  }
+  // Tulips in a vase: stems that lean out and nod, a tall cupped head on each, broad grey-green leaves standing among them.
   function bouquet(f, x, y, z, tall, colours, seed = 1, n = 9, spread = 0.22) {
     const r = rand(seed);
     for (let i = 0; i < n; i++) {
       const a = r() * 6.28, d = r() * spread, hh = tall * (0.75 + r() * 0.35), tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
-      tube(f, 'c#4f6b3c/0.9', [[x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, z], [x + Math.cos(a) * d * 0.4, y + Math.sin(a) * d * 0.4, z + hh * 0.6], [tx, ty, z + hh]], 0.01, { n: 6 });
-      const c = colours[Math.floor(r() * colours.length)], s = 0.07 + r() * 0.05;
-      sphere(f, c, tx, ty, z + hh + s * 0.4, s, 0.7);
-      if (r() < 0.5) slab(f, 'c#5f7d48/0.9', x + Math.cos(a) * d * 0.6, y + Math.sin(a) * d * 0.6, z + hh * 0.7, 0.16, 0.02, 0.07, { yaw: a, tilt: 0.4 });
+      tube(f, 'c#5d7a45/0.9', [[x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, z], [x + Math.cos(a) * d * 0.35, y + Math.sin(a) * d * 0.35, z + hh * 0.6], [tx, ty, z + hh]], 0.011, { n: 6 });
+      const c = colours[Math.floor(r() * colours.length)], s = 0.085 + r() * 0.03;
+      put(f, c, tulipHead(s, 0.12 + (d / Math.max(spread, 1e-3)) * 0.3, a), tx, ty, z + hh - s * 0.1);
+      if (r() < 0.55) { const la = a + (r() - 0.5) * 1.2, ld = d * 0.45 + 0.03, L = hh * (0.5 + r() * 0.25);      // a leaf: a long blade, broadest below the middle, curling out at the tip
+        const lg = new THREE.PlaneGeometry(0.1, L, 1, 6), lp = lg.attributes.position;
+        for (let j = 0; j < lp.count; j++) { const v = Math.max(0, lp.getY(j) / L + 0.5), w = Math.sin(Math.PI * Math.pow(v, 0.7)) * 1.1 + 0.08; lp.setXYZ(j, lp.getX(j) * w, lp.getY(j), 0.02 * Math.sin(lp.getX(j) * 30) - 0.5 * L * v * v * 0.35); }      // (max: at the foot v came out a hair below zero, its power was not a number, and the leaf's bottom edge went with it)
+        lg.translate(0, L / 2, 0); lg.rotateX(Math.PI / 2 - 0.12); lg.rotateZ(la + Math.PI / 2); const back = lg.clone(); back.index && back.setIndex([...back.index.array].reverse()); lg.computeVertexNormals(); back.computeVertexNormals();
+        for (const q of [lg, back]) put(f, 'c#6f8f62/0.85', q, x + Math.cos(la) * ld, y + Math.sin(la) * ld, z + hh * 0.08); }
     }
   }
   // A snake plant: upright blades in a pot. Grows to `tall` feet above z.

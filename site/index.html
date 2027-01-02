@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-world="house">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
@@ -16,62 +16,81 @@
 <meta property="og:image:alt" content="The bungalow and its garden seen from the air, with the words Anna's House">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/goudy-regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/goudy-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../engine/assets/fonts/goudy-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../engine/assets/fonts/goudy-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../engine/src/ui.css">
 <link rel="stylesheet" href="src/ui.css">
 <script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+{ "imports": { "three": "../engine/vendor/three/three.module.min.js", "three/addons/": "../engine/vendor/three/addons/", "shared/": "../engine/src/" } }
 </script>
 <!-- preload: tools/preload.py writes this list -->
+<link rel="modulepreload" href="../engine/src/builder.js">
+<link rel="modulepreload" href="../engine/src/engine/frame.js">
+<link rel="modulepreload" href="../engine/src/engine/opening.js">
+<link rel="modulepreload" href="../engine/src/engine/picinfo.js">
+<link rel="modulepreload" href="../engine/src/engine/stage.js">
+<link rel="modulepreload" href="../engine/src/engine/store.js">
+<link rel="modulepreload" href="../engine/src/engine/warm.js">
+<link rel="modulepreload" href="../engine/src/island.js">
+<link rel="modulepreload" href="../engine/src/quality.js">
+<link rel="modulepreload" href="../engine/src/shade.js">
+<link rel="modulepreload" href="../engine/src/sky.js">
+<link rel="modulepreload" href="../engine/src/textures.js">
+<link rel="modulepreload" href="../engine/src/trees.js">
+<link rel="modulepreload" href="../engine/src/visibility.js">
+<link rel="modulepreload" href="../engine/src/walk.js">
+<link rel="modulepreload" href="../engine/vendor/three/addons/controls/OrbitControls.js">
+<link rel="modulepreload" href="../engine/vendor/three/addons/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="../engine/vendor/three/three.module.min.js">
 <link rel="modulepreload" href="src/about.js">
-<link rel="modulepreload" href="src/builder.js">
 <link rel="modulepreload" href="src/canvas2d.js">
-<link rel="modulepreload" href="src/engine/frame.js">
-<link rel="modulepreload" href="src/engine/picinfo.js">
-<link rel="modulepreload" href="src/engine/stage.js">
 <link rel="modulepreload" href="src/furnish.js">
 <link rel="modulepreload" href="src/garden.js">
 <link rel="modulepreload" href="src/garden/cellar.js">
 <link rel="modulepreload" href="src/house.js">
-<link rel="modulepreload" href="src/island.js">
 <link rel="modulepreload" href="src/life.js">
 <link rel="modulepreload" href="src/lighting.js">
 <link rel="modulepreload" href="src/materials.js">
+<link rel="modulepreload" href="src/options.js">
 <link rel="modulepreload" href="src/perf.js">
-<link rel="modulepreload" href="src/quality.js">
-<link rel="modulepreload" href="src/shade.js">
-<link rel="modulepreload" href="src/sky.js">
 <link rel="modulepreload" href="src/sound.js">
-<link rel="modulepreload" href="src/trees.js">
-<link rel="modulepreload" href="src/visibility.js">
-<link rel="modulepreload" href="src/walk.js">
-<link rel="modulepreload" href="src/warm.js">
-<link rel="modulepreload" href="vendor/three/addons/controls/OrbitControls.js">
-<link rel="modulepreload" href="vendor/three/addons/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="vendor/three/three.module.js">
+<link rel="modulepreload" href="../engine/src/engine/art.js">
+<link rel="modulepreload" href="../engine/src/engine/load.js">
+<link rel="modulepreload" href="../engine/src/engine/shuffle.js">
+<link rel="modulepreload" href="../engine/src/flame.js">
+<link rel="modulepreload" href="../engine/src/grounds/cards.js">
+<link rel="modulepreload" href="../engine/src/grounds/flora.js">
+<link rel="modulepreload" href="../engine/src/grounds/paint.js">
+<link rel="modulepreload" href="../engine/src/grounds/tools.js">
+<link rel="modulepreload" href="../engine/src/halos.js">
+<link rel="modulepreload" href="../engine/src/here.js">
+<link rel="modulepreload" href="../engine/src/kit.js">
+<link rel="modulepreload" href="../engine/src/kit/firewood.js">
+<link rel="modulepreload" href="../engine/src/materials.js">
+<link rel="modulepreload" href="../engine/src/measure.js">
+<link rel="modulepreload" href="../engine/src/places.js">
+<link rel="modulepreload" href="../engine/src/sheets.js">
+<link rel="modulepreload" href="../engine/src/skylight_glass.js">
+<link rel="modulepreload" href="../engine/src/sound.js">
+<link rel="modulepreload" href="../engine/vendor/three/addons/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="../engine/vendor/three/addons/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="../engine/vendor/three/addons/objects/Sky.js">
 <link rel="modulepreload" href="src/catalogue/owned.js">
-<link rel="modulepreload" href="src/engine/load.js">
-<link rel="modulepreload" href="src/flame.js">
 <link rel="modulepreload" href="src/garden/airstop.js">
-<link rel="modulepreload" href="src/garden/cards.js">
 <link rel="modulepreload" href="src/garden/chapel.js">
 <link rel="modulepreload" href="src/garden/chaplain.js">
 <link rel="modulepreload" href="src/garden/creatures.js">
-<link rel="modulepreload" href="src/garden/flora.js">
 <link rel="modulepreload" href="src/garden/front_walk.js">
+<link rel="modulepreload" href="src/garden/ground.js">
 <link rel="modulepreload" href="src/garden/little_library.js">
 <link rel="modulepreload" href="src/garden/mailbox.js">
-<link rel="modulepreload" href="src/garden/paint.js">
+<link rel="modulepreload" href="src/garden/plants.js">
 <link rel="modulepreload" href="src/garden/play.js">
 <link rel="modulepreload" href="src/garden/pond.js">
 <link rel="modulepreload" href="src/garden/potager.js">
 <link rel="modulepreload" href="src/garden/ripples.js">
-<link rel="modulepreload" href="src/garden/skylight_glass.js">
 <link rel="modulepreload" href="src/garden/smores.js">
-<link rel="modulepreload" href="src/garden/tools.js">
 <link rel="modulepreload" href="src/garden/treehouse.js">
-<link rel="modulepreload" href="src/kit.js">
-<link rel="modulepreload" href="src/kit/firewood.js">
 <link rel="modulepreload" href="src/rooms/back_hall.js">
 <link rel="modulepreload" href="src/rooms/back_porch.js">
 <link rel="modulepreload" href="src/rooms/bath.js">
@@ -89,51 +108,54 @@
 <link rel="modulepreload" href="src/rooms/sleeping_porch.js">
 <link rel="modulepreload" href="src/rooms/trinkets.js">
 <link rel="modulepreload" href="src/rooms/upstairs_hall.js">
-<link rel="modulepreload" href="src/shuffle.js">
 <link rel="modulepreload" href="src/taps.js">
-<link rel="modulepreload" href="vendor/three/addons/geometries/RoundedBoxGeometry.js">
-<link rel="modulepreload" href="vendor/three/addons/loaders/GLTFLoader.js">
-<link rel="modulepreload" href="vendor/three/addons/objects/Sky.js">
-<link rel="modulepreload" href="src/airship/bus.js">
-<link rel="modulepreload" href="src/airship/line.js">
-<link rel="modulepreload" href="src/airship/ride.js">
+<link rel="modulepreload" href="../engine/src/airship/bus.js">
+<link rel="modulepreload" href="../engine/src/airship/line.js">
+<link rel="modulepreload" href="../engine/src/airship/ride.js">
+<link rel="modulepreload" href="../engine/src/creatures/koi.js">
+<link rel="modulepreload" href="../engine/src/creatures/koi_pond.js">
+<link rel="modulepreload" href="../engine/src/creatures/koi_school.js">
+<link rel="modulepreload" href="../engine/src/grounds/ground.js">
+<link rel="modulepreload" href="../engine/src/guestbook.js">
+<link rel="modulepreload" href="../engine/src/kit/bath.js">
+<link rel="modulepreload" href="../engine/src/kit/geom.js">
+<link rel="modulepreload" href="../engine/src/kit/light.js">
+<link rel="modulepreload" href="../engine/src/kit/mats.js">
+<link rel="modulepreload" href="../engine/src/kit/plain_books.js">
+<link rel="modulepreload" href="../engine/src/kit/props.js">
+<link rel="modulepreload" href="../engine/src/kit/showroom.js">
+<link rel="modulepreload" href="../engine/src/kit/soft.js">
+<link rel="modulepreload" href="../engine/src/kit/wood.js">
 <link rel="modulepreload" href="src/garden/chapel_glass.js">
 <link rel="modulepreload" href="src/garden/chaplain_lines.js">
-<link rel="modulepreload" href="src/garden/ground.js">
 <link rel="modulepreload" href="src/garden/hives.js">
-<link rel="modulepreload" href="src/garden/koi.js">
-<link rel="modulepreload" href="src/garden/koi_school.js">
 <link rel="modulepreload" href="src/garden/pond_shape.js">
 <link rel="modulepreload" href="src/garden/pond_water.js">
 <link rel="modulepreload" href="src/garden/puddle.js">
 <link rel="modulepreload" href="src/garden/treehouse_bits.js">
-<link rel="modulepreload" href="src/guestbook.js">
 <link rel="modulepreload" href="src/jigsaw_shapes.js">
-<link rel="modulepreload" href="src/kit/bath.js">
-<link rel="modulepreload" href="src/kit/geom.js">
-<link rel="modulepreload" href="src/kit/light.js">
-<link rel="modulepreload" href="src/kit/mats.js">
-<link rel="modulepreload" href="src/kit/props.js">
-<link rel="modulepreload" href="src/kit/showroom.js">
-<link rel="modulepreload" href="src/kit/soft.js">
-<link rel="modulepreload" href="src/kit/wood.js">
 <link rel="modulepreload" href="src/photos.js">
 <link rel="modulepreload" href="src/staff/models.js">
-<link rel="modulepreload" href="src/robokit/face.js">
-<link rel="modulepreload" href="src/robokit/parts.js">
-<link rel="modulepreload" href="src/robokit/shell.js">
+<link rel="modulepreload" href="../engine/src/kit/chairs.js">
+<link rel="modulepreload" href="../engine/src/robokit/face.js">
+<link rel="modulepreload" href="../engine/src/robokit/parts.js">
+<link rel="modulepreload" href="../engine/src/robokit/shell.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/engine/reticle.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/faculty/agent.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/faculty/talk.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/robokit/attend.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/robokit/bubbles.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/toys/chess_rules.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/ui.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/welcome.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/vendor/three/addons/renderers/CSS3DRenderer.js">
 <link rel="modulepreload" fetchpriority="low" href="src/catalogue.js">
 <link rel="modulepreload" fetchpriority="low" href="src/catalogue/engrave.js">
 <link rel="modulepreload" fetchpriority="low" href="src/catalogue/list.js">
-<link rel="modulepreload" fetchpriority="low" href="src/chess_rules.js">
 <link rel="modulepreload" fetchpriority="low" href="src/drapes.js">
 <link rel="modulepreload" fetchpriority="low" href="src/friends.js">
 <link rel="modulepreload" fetchpriority="low" href="src/hands.js">
-<link rel="modulepreload" fetchpriority="low" href="src/reticle.js">
-<link rel="modulepreload" fetchpriority="low" href="src/robokit/attend.js">
 <link rel="modulepreload" fetchpriority="low" href="src/staff.js">
-<link rel="modulepreload" fetchpriority="low" href="src/staff/agent.js">
-<link rel="modulepreload" fetchpriority="low" href="src/staff/bubbles.js">
 <link rel="modulepreload" fetchpriority="low" href="src/staff/drinks.js">
 <link rel="modulepreload" fetchpriority="low" href="src/staff/gardeners.js">
 <link rel="modulepreload" fetchpriority="low" href="src/staff/lines.js">
@@ -141,12 +163,10 @@
 <link rel="modulepreload" fetchpriority="low" href="src/staff/outdoor.js">
 <link rel="modulepreload" fetchpriority="low" href="src/staff/robots.js">
 <link rel="modulepreload" fetchpriority="low" href="src/staff/roomba.js">
-<link rel="modulepreload" fetchpriority="low" href="src/staff/talk.js">
 <link rel="modulepreload" fetchpriority="low" href="src/toys.js">
 <link rel="modulepreload" fetchpriority="low" href="src/tv.js">
 <link rel="modulepreload" fetchpriority="low" href="src/ui.js">
 <link rel="modulepreload" fetchpriority="low" href="src/welcome.js">
-<link rel="modulepreload" fetchpriority="low" href="vendor/three/addons/renderers/CSS3DRenderer.js">
 <!-- /preload -->
 </head>
 <body>

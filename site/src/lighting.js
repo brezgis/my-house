@@ -24,9 +24,13 @@
 // - A faint vignette (a CSS overlay, no GPU cost), a little stronger at night.
 
 import * as THREE from 'three';
-import { W, wx, wz } from './builder.js';
+import { lampOn } from 'shared/halos.js';
+export { lampOn, makeVignette, makeHalos } from 'shared/halos.js';
+import { W } from './options.js';
+import { wx, wz } from 'shared/builder.js';
 import { F1, F2, C2, D } from './house.js';
 import { CHAPEL } from './garden/chapel.js';
+const QS = new URLSearchParams(globalThis.location?.search ?? '');
 
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 
@@ -60,7 +64,6 @@ const boxGLSL = BOXES.map(([X0, X1, Y0, Y1, y0, y1]) => {
 // the pool's own falloff and colour, so a lamp handed to the pool or back does not change). The same is in the
 // lab and the town (their lighting.js, roomLight). ?light=old shows the house as it was.
 const SOFT = 16, NREG = 6;
-const QS = new URLSearchParams(globalThis.location?.search ?? '');
 export const LIGHT_OLD = QS.get('light') === 'old';
 export const HL = {
   amb: { x: 0, y: 0, z: 0 },       // warm room light added indoors (irradiance)
@@ -199,9 +202,6 @@ export function outdoorLit(m) {
   m.customProgramCacheKey = () => (key ? key() : '') + '|out';
 }
 
-// ---- what the hour asks for ----------------------------------------------------------------
-// lampOn: 0 by day, rising through the golden hour, 1 after dark.
-export function lampOn(day) { return 1 - smooth(day.light, 0.42, 0.97); }
 
 const AMB_DAY = new THREE.Color(0.95, 0.86, 0.72), AMB_NIGHT = new THREE.Color(1.0, 0.62, 0.32), amb = new THREE.Color();
 export function setHourLight(day, materials) {
@@ -247,7 +247,7 @@ export function makeWindowGlow({ scene, materials, windows, rooms }) {
 	}
 	#endif
 `;
-  const glint = { value: 1 }, glintLamp = { value: Number(new URLSearchParams(globalThis.location?.search ?? '').get('lampglint') ?? 0.09) };
+  const glint = { value: 1 }, glintLamp = { value: Number(QS.get('lampglint') ?? 0.09) };
   { const prev = glass.onBeforeCompile, key = glass.customProgramCacheKey?.bind(glass);
     glass.onBeforeCompile = (sh, r) => { prev?.call(glass, sh, r); sh.uniforms.uGlint = glint; sh.uniforms.uGlintLamp = glintLamp; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlint, uGlintLamp;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + GLINT); };
     glass.customProgramCacheKey = () => (key ? key() : '') + '|glint3'; }
@@ -281,7 +281,7 @@ export function makeWindowGlow({ scene, materials, windows, rooms }) {
   return {
     // night: 0..1; outside: is the eye outdoors (glass glows only from outside)
     update(night, outside, glowsOn) {
-      glint.value = new URLSearchParams(globalThis.location?.search ?? '').get('glint') === '1' ? 1 : 1 - Math.min(1, Number(glowsOn) || 0);      // (?glint=1: as it was)
+      glint.value = QS.get('glint') === '1' ? 1 : 1 - Math.min(1, Number(glowsOn) || 0);      // (?glint=1: as it was)
       const k = Math.max(smooth(night, 0.25, 0.9), 0.6 * (Number(glowsOn) || 0));      // the windows begin to glow as the lamps come on at dusk
       glass.emissiveIntensity = outside ? 0.9 * k : 0.04 * k;
       spillMat.opacity = 0.22 * k; spill.visible = k > 0.01;
@@ -318,14 +318,20 @@ export function makeLampPool({ scene, lamps, vis, size, day, camera, rooms = [] 
   const here = l => vis.state.here.includes(zoneOf(l));
   // Smaller is better: distance (height counts triple, floors apart), less for strong lamps,
   // much less for the room you are in, more for lamps behind walls, and a little stickiness.
+  // Out of doors there are no floors between a lamp and the eye: a lamp up in the treehouse counts by its plain
+  // distance (at triple, its bulbs twenty feet up lost their lights to the porch lamps across the lawn, and the
+  // treehouse stood black against the sky with its bulbs glowing). And out there a lamp much further off than it throws its
+  // light lights nothing near the eye: past twice its reach it counts for less and less (a strong lamp ninety feet
+  // away had outranked the weak ones the visitor stood among).
   function score(l, eye, held) {
     const s = strength(l);
     if (s <= 0.01) return Infinity;
-    const d = Math.hypot(l.x - eye.x, l.z - eye.z) + Math.abs(l.y - eye.y) * 3;
     const outside = vis.state.here.includes('out'), indoorLamp = zoneOf(l) !== 'o:';
+    const d = Math.hypot(l.x - eye.x, l.z - eye.z) + Math.abs(l.y - eye.y) * (outside && !indoorLamp ? 1 : 3), far = d / (2 * (SHAPE[l.kind] ?? SHAPE.lamp)[0]);
     return d / (0.4 + s) * (here(l) ? 0.55 : seen(l) ? 1 : 2.2) * (held ? 0.62 : 1)
       * (l.kind === 'fire' ? 0.5 : 1)                    // a lit fire is always worth one of the four
-      * (outside && indoorLamp ? 1.8 : 1);               // from the garden, rooms glow by themselves (lighting.js); light the garden
+      * (outside && indoorLamp ? 1.8 : 1)                // from the garden, rooms glow by themselves (lighting.js); light the garden
+      * (outside && far > 1 ? far * far : 1);
   }
   let lantern = null;                                    // { pos: Vector3 } when carried
   const tmp = new THREE.Vector3();
@@ -448,54 +454,4 @@ export function makeExposure(Q) {
   };
 }
 
-// ---- vignette --------------------------------------------------------------------------------
-export function makeVignette() {
-  const v = document.createElement('div');
-  v.setAttribute('aria-hidden', 'true');
-  Object.assign(v.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '1', transition: 'opacity 1.5s', background: 'radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 55%, rgba(12,8,4,.22) 82%, rgba(8,5,2,.42) 100%)' });
-  const canvas = document.querySelector('canvas');
-  (canvas?.parentNode ?? document.body).insertBefore(v, canvas?.nextSibling ?? null);
-  return { set(night) { v.style.opacity = String(0.55 + 0.45 * night); } };
-}
 
-// ---- halos: the soft glow round a lit shade or a candle flame -------------------------------
-// One instanced, camera-facing quad per lamp (a single draw), additive, faded in with the lamps.
-// Lamps carry `halo` (a size in feet) where kit/light.js made a shade; candles get a small one
-// while lit. Walls hide them as they hide anything else.
-export function makeHalos({ scene, lamps, day }) {
-  const list = () => lamps.filter(l => l.halo || l.kind === 'candle');
-  let L = list();
-  const N = Math.max(1, L.length + 16);
-  const geo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
-  const aPos = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4);            // xyz, size
-  const aOn = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
-  aPos.setUsage(THREE.DynamicDrawUsage); aOn.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('aPos', aPos); geo.setAttribute('aOn', aOn); geo.instanceCount = 0;
-  const uK = { value: 0 }, uT = { value: 0 };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uK, uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    vertexShader: `attribute vec4 aPos; attribute float aOn; uniform float uT; varying vec2 vUv; varying float vA;
-void main() { vUv = uv * 2.0 - 1.0; vA = aOn * (1.0 + 0.05 * sin(uT * 9.0 + aPos.x * 3.0) * step(aPos.w, 1.2));
-  vec4 mv = viewMatrix * vec4(aPos.xyz, 1.0); mv.xy += position.xy * aPos.w; mv.z += 0.3 * aPos.w; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uK; varying vec2 vUv; varying float vA;
-void main() { float r = dot(vUv, vUv); if (r > 1.0) discard; float g = (1.0 - r); g = g * g * g; gl_FragColor = vec4(vec3(1.0, 0.64, 0.33) * g * vA * uK, 1.0); }`,
-  });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = 'halos'; mesh.userData.cat = 'halos';
-  scene.add(mesh);
-  return {
-    update(t) {
-      if (L.length !== list().length) L = list();
-      const on = lampOn(day);
-      uK.value = 0.22 * on; uT.value = t;
-      let n = 0;
-      if (on > 0.01) for (const l of L) {
-        if (n >= N) break;
-        const candle = l.kind === 'candle';
-        if (l.power <= 0) continue;
-        aPos.setXYZW(n, l.x, l.y + (candle ? -0.12 : 0.05), l.z, candle ? 0.9 : (l.halo ?? 1) * 2.4); aOn.setX(n, candle ? 1.4 : 1); n++;
-      }
-      geo.instanceCount = n; mesh.visible = n > 0;
-      aPos.needsUpdate = aOn.needsUpdate = true;
-    },
-  };
-}

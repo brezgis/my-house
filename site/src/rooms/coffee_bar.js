@@ -5,7 +5,7 @@
 // to ceiling, with a wine rack at the window end and a library step for the top shelves.
 // The west end is left clear: it is where the dining door, the back hall and the kitchen meet.
 import * as THREE from 'three';
-import { BRASS, STEEL, BLACK, DARK, G } from '../kit.js';
+import { BRASS, STEEL, BLACK, DARK, G } from 'shared/kit.js';
 import { F1 } from '../house.js';
 import { tools, romanShades, ART, T, SAGEP, HONEY, OAKW, WALNUT, PORC, NICKEL, CHROME, COPPER, GLASSY, TILE } from './kitchen.js';
 

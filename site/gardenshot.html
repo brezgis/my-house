@@ -1,7 +1,7 @@
-<!doctype html><meta charset="utf-8"><title>gardener pictures</title>
+<!doctype html><html data-world="house"><meta charset="utf-8"><title>gardener pictures</title>
 <script>
-// Pictures of the gardeners in the real house, for tools/shot.sh:
-//   tools/shot.sh out.png "page=src/staff/gardenshot&g=intro&view=2,0.05,52,0,-0.05&time=14"
+// Pictures of the gardeners in the real house, for engine/tools/shot.py:
+//   engine/tools/shot.py out.png "page=src/staff/gardenshot&g=intro&view=2,0.05,52,0,-0.05&time=14"
 // Loads the site's own index.html (so everything is as the visitor sees it), waits for the staff, then
 //   g=intro | hello2    both staged in front of the camera; Bramble (or Thistle) introducing themselves
 //   g=card              Bramble's card as it first opens      g=answer   after choosing the first topic
@@ -9,9 +9,9 @@
 //   g=tcard | tanswer   the same with Thistle
 //   g=live&at=x,z&ff=90 no staging: she stands at x,z (looking where view= looks) for up to ff seconds of garden time;
 //                       until=n freezes the garden at the n-th thing a gardener says to her; look=1 turns her to the speaker
-fetch('../../index.html').then(r => r.text()).then(t => {
+fetch('index.html').then(r => r.text()).then(t => {
   document.open();
-  document.write(t.replace('<head>', '<head><base href="../../">') + '<script type="module">(' + String(stage) + ')()<\/script>');
+  document.write(t.replace('<head>', '<head><base href="./">') + '<script type="module">(' + String(stage) + ')()<\/script>');
   document.close();
 });
 async function stage() {
