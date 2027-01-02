@@ -3,6 +3,7 @@ import './canvas2d.js';      // first: keeps painted textures in ordinary memory
 import * as THREE from 'three';
 import { makeFrameMeter } from 'shared/engine/frame.js';
 import { openStage, makePause } from 'shared/engine/stage.js';
+import { keepForLater } from 'shared/engine/later.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from 'shared/builder.js';
@@ -103,6 +104,9 @@ installHouseLight();                                      // indoor light, patch
 // going. Any address that asks for a particular view or test furnishes everything at once, as before (so does ?stream=0).
 const PLAIN = new Set(['nobitmap', 'shaders', 'from', 'fps', 'quality', 'time', 'stages', 'loadlog', 'welcome', 'stream', 'aa', 'lamps', 'tex', 'shadow', 'ratio', 'light', 'bounce', 'glint', 'lampglint', 'early', 'ready', 'first', 'leaves', 'openair']);
 const STREAM = Q.has('stream') ? Q.get('stream') !== '0' : [...Q.keys()].every(k => PLAIN.has(k));
+// From the gate the small things and the pictures indoors cannot be made out. Those upstairs, and those thirty feet and more from the
+// hall, are sent for the moment the screen has lifted (engine/later.js); what one meets on stepping in is there before.
+if (STREAM && !Q.has('from')) keepForLater((x, y, z, small) => small && (y > house.spawn.y + 8.5 || Math.hypot(x - house.spawn.x, z - house.spawn.z) > 30) && house.rooms.some(r => x > r.x0 - 0.7 && x < r.x1 + 0.7 && z > r.z0 - 0.7 && z < r.z1 + 0.7 && y > r.y0 - 1 && y < r.y1 + 1));
 const materials = makeMaterials(renderer, QUALITY);       // (before the building, so that the photographs are on their way while it goes on)
 const house = buildHouse(builder); mark('house'); await step();
 const { surfaces, rooms, lamps, spawn } = house;

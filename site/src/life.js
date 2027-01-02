@@ -13,6 +13,7 @@ import { makeSheets, layOut, artFit, bleed } from 'shared/sheets.js';
 import { artUrl, pictures as loadPictures } from 'shared/engine/art.js';      // where a picture's scan is: the world's own, or one kept for all four
 import { setupTaps } from './taps.js';
 import { local } from 'shared/engine/store.js';
+import { isLater, lifted } from 'shared/engine/later.js';
 
 const FT = 3.28084;
 // Labels and pictures lie a hair in front of what they are printed on or framed in; drawn a touch
@@ -361,11 +362,13 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
   // how far a thing is from the visitor: from the eye, or from where they will arrive, while they are still looking on from outside
   let arrival = null;
   const offFrom = (x, y, z) => { const c = camera.position, d = Math.hypot(x - c.x, z - c.z) + Math.abs(y - c.y) * 3; return arrival ? Math.min(d, Math.hypot(x - arrival.x, z - arrival.z) + Math.abs(y - arrival.y) * 3) : d; };
+  let rush = 0; lifted.then(() => { rush = performance.now() + 8000; pumpPictures(); M.pump(); });
   function pumpPictures() {
     if (!streaming) return;
-    while (picLoading < (arrival ? 12 : 6) && picQueue.length) {
+    while (picLoading < (arrival || performance.now() < rush ? 12 : 6) && picQueue.length) {
       let bi = 0, bd = Infinity;
-      for (let i = 0; i < picQueue.length; i++) for (const e of picQueue[i].at) { const d = offFrom(e.x, e.y, e.z); if (d < bd) { bd = d; bi = i; } }
+      for (let i = 0; i < picQueue.length; i++) for (const e of picQueue[i].at) { if (isLater(e.x, e.y, e.z, true)) continue; const d = offFrom(e.x, e.y, e.z); if (d < bd) { bd = d; bi = i; } }
+      if (bd === Infinity) return;      // (all that is left waits for the screen to lift: engine/later.js)
       const [job] = picQueue.splice(bi, 1); picLoading++;
       const done = img => { picLoading--; pictures.get(job.file).job = null; job.ok(img); pumpPictures(); };
       loadPicture(job.file, done);
@@ -655,7 +658,7 @@ void main() {
   const expect = p => { arrival = p; streaming = true; pumpPictures(); M.expect(p); }, NEAR_BY = 70;
   const unready = near => {
     let n = picLoading + M.unready(near ? NEAR_BY : Infinity); const close = (x, y, z) => offFrom(x, y, z) < (near ? NEAR_BY : Infinity);
-    for (const j of picQueue) if (j.at.some(e => close(e.x, e.y, e.z))) n++;
+    for (const j of picQueue) if (j.at.some(e => !isLater(e.x, e.y, e.z, true) && close(e.x, e.y, e.z))) n++;
     return n;
   };
   const finish = async pause => pause(true);
