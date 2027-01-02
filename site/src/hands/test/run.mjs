@@ -158,7 +158,7 @@ ok('food: one list; anything edible can be eaten to the end; a cake gives a slic
   for (const [id, T] of Object.entries(THINGS)) if (/cake/.test(id)) assert(T.portion && /^take (a|an|some) /.test(T.take) && T.portion.n !== T.n, id + ': a slice, not the whole cake');
   for (const [id, T] of Object.entries(THINGS)) if (T.portion) { assert(T.portion.n && (T.portion.model || T.portion.shape), id); assert(T.eat, id + ': a portion is to eat'); }
   for (const id of ['lemon', 'yellow_onion']) assert(THINGS[id].taste, id + ': tasted, not finished');
-  for (const id of ['st_book', 'Camera_01', 'jug_01', 'st_mug', 'si_kylix_greek_cup', 'garden_gnome']) assert(!THINGS[id].eat, id + ': not food');
+  for (const id of ['st_book', 'Camera_01', 'jug_01', 'st_mug', 'garden_gnome']) assert(!THINGS[id].eat, id + ': not food');
   const staff = readFileSync(new URL('../../staff.js', here), 'utf8');
   assert(!/const FOOD = \{/.test(staff), 'staff.js keeps no food list of its own');
   const carry = readFileSync(new URL('../carry.js', here), 'utf8');

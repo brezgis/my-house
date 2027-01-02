@@ -232,7 +232,7 @@ export function plantGarden(B, items) {
       const bough = [[-0.02, 14.6, 1.3, 0.5], [3, 15.6, 2, 0.36], [13, 17.5, 9, 0.34], [16, 18.07, 11.1, 0.05]];
       for (let i = 1; i < bough.length; i++) {
         const [ax, ay, az, ar] = bough[i - 1], [bx, by, bz, br] = bough[i], A = new THREE.Vector3(ox + ax, ay, oz + az), d = new THREE.Vector3(ox + bx, by, oz + bz).sub(A), len = d.length();
-        const g = new THREE.CylinderGeometry(br, ar, len + (i < bough.length - 1 ? br * 0.8 : 0), 7, 1, true), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 2, uv.getY(j) * len / 5);
+        const g = new THREE.CylinderGeometry(br, ar, len + (i < bough.length - 1 ? br * 0.8 : 0), 12, 1, true), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 2, uv.getY(j) * len / 5);
         g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(A.x, A.y, A.z); B.mesh('bark', g);
       }
     }
@@ -315,7 +315,7 @@ export function plantGarden(B, items) {
     // the other side: long grass running into the meadow, foxgloves seeding about
     for (let z = z1; z > z0; z -= 2.4) for (let x = -24; x < -13; x += 2.4) { const qx = x + (r() - 0.5) * 2, qz = z + (r() - 0.5) * 2; if (qx > -16 + Math.sin(qz * 0.2) * 1.5) continue; F.add(r() < 0.6 ? 'grass' : r() < 0.7 ? 'wildflowers' : 'spires', qx, qz, 0.8 + r() * 0.4); }
     // a weathered bench in the clearing, looking back at the house
-    // (a bench stood here too; with the summerhouse's own seats a few steps on it was one too many, and Anna had it taken away)
+    // (a bench stood here too; with the summerhouse's own seats a few steps on it was one too many)
   }
 
   // ======================================================================================
@@ -541,7 +541,7 @@ export function plantGarden(B, items) {
   buildAirstop(K);      // the airship stop at the front lookout (garden/airstop.js)
   buildCellar(K);       // the cellar doors behind the living room, and the skylight by the front birches (garden/cellar.js)
   // The north side of the front walk, from where its bed ended (z 39) out to the gate, was thin beside the south side's
-  // (Anna: "seems a bit bare there"): the same cottage planting carried on along it. Sown from a seed of its own, last,
+  // and looked bare: the same cottage planting carried on along it. Sown from a seed of its own, last,
   // so that nothing else in the garden moves.
   ownPlants(K, 5522, F => {
     const sow = (kind, x, z, rx, rz, n, s) => { for (let i = 0; i < n; i++) { const a = F.r() * Math.PI * 2, d = Math.sqrt(F.r()); F.add(kind, x + Math.cos(a) * rx * d, z + Math.sin(a) * rz * d, s * (0.85 + F.r() * 0.3)); } };
@@ -575,7 +575,7 @@ export function plantGarden(B, items) {
         inst.computeBoundingSphere(); inst.castShadow = inst.receiveShadow = true; inst.name = 'ferns'; scene.add(inst);
       }
     }).catch(() => {});
-    const flora = K.F.build(scene);
+    const flora = K.F.build(scene, { walls: house.rooms.filter(r => r.y0 < 3 && !/porch|Terrace/.test(r.name)).map(r => [r.x0, r.x1, r.z0, r.z1]) });
     // the glow of bulbs and lanterns: soft by day, bright after dark
     const glows = [GLOW, GLOW_WARM].map(n => materials.make(n));
     animated.push((t, dt) => {
@@ -585,8 +585,8 @@ export function plantGarden(B, items) {
     // the tyre swing on the old oak
     if (K.tyre) {
       const t = K.tyre, grp = new T3.Group(); grp.position.set(t.x, t.top, t.z); scene.add(grp);
-      const rope = new T3.Mesh(new T3.CylinderGeometry(0.04, 0.04, t.top - 3.0, 5), new T3.MeshStandardMaterial({ color: 0x9a8a6a, roughness: 1 })); rope.position.y = -(t.top - 3.0) / 2; grp.add(rope);      // from the bough into the top of the tyre
-      const tyre = new T3.Mesh(new T3.TorusGeometry(1.0, 0.36, 10, 22), new T3.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.9 })); tyre.position.y = -(t.top - 2.0); tyre.castShadow = true; grp.add(tyre);
+      const rope = new T3.Mesh(new T3.CylinderGeometry(0.04, 0.04, t.top - 3.0, 12), new T3.MeshStandardMaterial({ color: 0x9a8a6a, roughness: 1 })); rope.position.y = -(t.top - 3.0) / 2; grp.add(rope);      // from the bough into the top of the tyre
+      const tyre = new T3.Mesh(new T3.TorusGeometry(1.0, 0.36, 10, 38), new T3.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.9 })); tyre.position.y = -(t.top - 2.0); tyre.castShadow = true; grp.add(tyre);
       const seat = { x: t.x, y: 4.6, z: t.z, yaw: 0.6, label: 'sit in the tyre swing' };
       ctx.interact.push({ x: t.x, y: 2.4, z: t.z, reach: 6, seat, label: () => 'sit in the tyre swing' });
       let amp = 0.04, ph = 0;
@@ -640,7 +640,7 @@ export function plantGarden(B, items) {
       cloth.position.y = h.low + 1.3 - top; cloth.castShadow = true; grp.add(cloth);
       const ropeMat = new T3.MeshStandardMaterial({ color: 0xb8a57c, roughness: 1 });
       // each end's ropes run to one point on its tree, on the axis the hammock sways about (so that end never moves), with two turns round the trunk
-      for (const s of [-1, 1]) { const k = tie(s); for (const dy of [-0.04, 0.04]) { const ring = new T3.Mesh(new T3.TorusGeometry(k.r + 0.015, 0.025, 4, 9).rotateX(Math.PI / 2).rotateY(-Math.PI / 18), ropeMat); ring.position.set(k.x, top + dy, k.z); scene.add(ring); } }
+      for (const s of [-1, 1]) { const k = tie(s); for (const dy of [-0.04, 0.04]) { const ring = new T3.Mesh(new T3.TorusGeometry(k.r + 0.015, 0.025, 6, 16).rotateX(Math.PI / 2).rotateY(-Math.PI / 18), ropeMat); ring.position.set(k.x, top + dy, k.z); scene.add(ring); } }
       for (const s of [-1, 1]) for (const dx of [-1.4, 0, 1.4]) { const a = new T3.Vector3(0, 0, tie(s).at - cz), b = new T3.Vector3(dx, h.low + 1.3 - top + 0.55, s * len * 0.36); const d = b.clone().sub(a); const rope = new T3.Mesh(new T3.CylinderGeometry(0.025, 0.025, d.length(), 4), ropeMat); rope.position.copy(a).add(b).multiplyScalar(0.5); rope.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), d.normalize()); grp.add(rope); }
       const seat = { x: h.x, y: h.low + 1.2, z: cz, yaw: Math.PI / 2, label: 'lie in the hammock' };
       ctx.interact.push({ x: h.x, y: h.low + 0.6, z: cz, reach: 6, seat, label: () => 'lie in the hammock' });

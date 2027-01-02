@@ -26,6 +26,8 @@ import { PAINT } from 'shared/grounds/tools.js';
 import { place, buildPart, ownPlants } from './little_library.js';
 import { rng } from 'shared/grounds/cards.js';
 import { placeUrl } from 'shared/places.js';
+import { setOff, fetchAhead } from 'shared/engine/journey.js';
+import { hatchLeaf, hatchStops, hangHatch } from 'shared/hatch.js';
 import { drawSkylightGlass, EYE, CAPTION } from 'shared/skylight_glass.js';
 
 // The basement has an address of its own (shared/places.js).
@@ -199,41 +201,14 @@ export function buildCellar(K) {
   }
 
   // ---- the two leaves, each built about its hinge on the slope; right (s = -1) carries the weather strip ----
-  // Boards down the slope, a frame planted on the face, three ledges and two braces beneath (seen when they stand
-  // open), and a plain dark core in the joints (the one piece of a leaf that throws a shadow: see buildPart).
+  // The joinery is the engine's (hatch.js), the same leaves as are seen from underneath in the basement.
+  const MAT = { wood: 'timber', iron: IRON, core: 'c#1a1410/1' };
   const leaf = s => {
     const p = f.part(-s * HW, TOP, Z0); p.world.multiply(new THREE.Matrix4().makeRotationX(SLOPE));
-    const bx = (mat, a, b, y0, y1, z0, z1, o) => p.box(mat, s > 0 ? a : -b, s > 0 ? b : -a, y0, y1, z0, z1, o);      // a and b: inward from the hinge
-    const wd = (a, b, y0, y1, z0, z1, o) => wood(p, s > 0 ? a : -b, s > 0 ? b : -a, y0, y1, z0, z1, o);
-    bx('c#1a1410/1', 0, HW - 0.006, 0.02, 0.07, 0.01, LEAF - 0.01);
-    const N = 5, bw = (HW + 0.04 - 0.004) / N;
-    for (let i = 0; i < N; i++) wd(-0.04 + i * bw + 0.007, -0.04 + (i + 1) * bw - 0.007, 0, 0.09 - (i % 2) * 0.004, 0, LEAF, { along: 2, u: i * 0.83 + (s > 0 ? 0 : 4.4) });
-    // the frame on the face: two stiles, and three rails between them
-    const FW = 0.3, FT = 0.125, mid = LEAF / 2;
-    wd(0, FW, 0.086, FT, 0, LEAF, { along: 2, u: 0.31 + s }); wd(HW - FW - 0.008, HW - 0.008, 0.086, FT, 0, LEAF, { along: 2, u: 1.77 + s });
-    for (const [z0, z1, u] of [[0, 0.34, 0.6], [mid - 0.16, mid + 0.16, 1.9], [LEAF - 0.34, LEAF, 3.3]]) wd(FW, HW - FW - 0.008, 0.086, FT - 0.006, z0, z1, { along: 0, u: u + s });
-    if (s < 0) wd(HW - 0.085, HW + 0.085, FT, FT + 0.05, 0.03, LEAF - 0.03, { along: 2, u: 2.6 });      // the weather strip over the meeting edge
-    // beneath: ledges under the hinges and the middle rail, and a brace in each bay, its foot at the hinge side
-    const LED = [[HINGES[0] - 0.18, HINGES[0] + 0.18], [mid - 0.18, mid + 0.18], [HINGES[1] - 0.18, HINGES[1] + 0.18]];
-    for (const [i, [z0, z1]] of LED.entries()) wd(0.5, HW - 0.1, -0.08, 0, z0, z1, { along: 0, u: 5.1 + i * 1.3 + s });
-    for (const i of [0, 1]) {
-      const a = [HW - 0.3, LED[i][1] - 0.06], b = [0.7, LED[i + 1][0] + 0.06], dx = s * (b[0] - a[0]), dz = b[1] - a[1];
-      wood(p.sub(s * a[0], 0, a[1], Math.atan2(dx, dz)), -0.14, 0.14, -0.07, -0.004, 0, Math.hypot(dx, dz), { along: 2, u: 7.7 + i + s });
-    }
-    for (const zl of HINGES) {                                                        // wrought-iron strap hinges, bolted through the ledges
-      bx(IRON, 0.02, FW, FT, FT + 0.02, zl - 0.09, zl + 0.09); bx(IRON, FW, 1.2, 0.088, FT + 0.02, zl - 0.09, zl + 0.09);
-      bx(IRON, 1.2, 1.56, 0.088, FT + 0.02, zl - 0.06, zl + 0.06);
-      bx(IRON, 1.56 - 0.085, 1.56 + 0.085, 0.088, FT + 0.02, zl - 0.085, zl + 0.085, { rot: [0, Math.PI / 4, 0] });      // the strap's spear end
-      for (const a of [0.16, 0.55, 0.95, 1.35]) bx(IRON, a - 0.028, a + 0.028, FT + 0.02, FT + 0.034, zl - 0.028, zl + 0.028);      // bolt heads
-      p.beam(IRON, [-s * 0.035, 0.03, zl - 0.17], [-s * 0.035, 0.03, zl + 0.17], 0.11, 0.11, 8);      // the knuckle
-    }
-    // the pull: an iron ring lying on its plate on the middle rail, in a staple
-    const hx = s * (HW - 0.75), hy = FT - 0.006;
-    p.box(IRON, hx - 0.075, hx + 0.075, hy, hy + 0.012, mid - 0.15, mid - 0.04);
-    p.box(IRON, hx - 0.035, hx + 0.035, hy + 0.012, hy + 0.062, mid - 0.115, mid - 0.075);
-    { const g = new THREE.TorusGeometry(0.13, 0.021, 6, 20); g.rotateX(Math.PI / 2 - 0.13); g.translate(hx, hy + 0.04, mid + 0.035); p.geo(IRON, g); }
+    for (const { role, geometry } of hatchLeaf({ hw: HW, length: LEAF, side: s, strip: s < 0, hinges: HINGES })) p.geo(MAT[role], geometry);
     return p;
   };
+  for (const g of hatchStops({ hw: HW, hinges: HINGES, rest: [OPEN, OPEN] })) sl.geo(IRON, g);      // the stops they lean on when open
   const leaves = [leaf(1), leaf(-1)];
 
   // ---- the skylight ----
@@ -296,19 +271,16 @@ function cellarLife(ctx, f, pit, leafParts) {
   for (const sx of [-1, 1]) box(sx > 0 ? CI : -CH - 0.15, sx > 0 ? CH + 0.15 : -CI, 0, CL, -3, 2.4);
   box(-CI, CI, -0.5, 0.75, -3, 2.4);      // (one stops on the sixth step, in the dark: by then the view has gone black, see `descend`)
 
-  // the leaves' swing: the right one (with the weather strip) leads opening, the left one leads closing
-  let k = 0, aim = 0;
-  const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-  const pose = () => { leaves[1].rotation.z = -OPEN * ease(k * 1.45); leaves[0].rotation.z = OPEN * ease(k * 1.45 - 0.45); pitMesh.visible = k > 0.001; };
-  let sun = null;
-  ctx.animated.push((t, dt) => {
-    if (k === aim) return;
-    const d = aim - k, step = Math.min(Math.abs(d), Math.min(dt, 0.1) * 0.62);
-    k = Math.abs(d) < 1e-3 ? aim : k + Math.sign(d) * step; pose();
-    if (k !== aim) return;      // come to rest: the sun's shadows are drawn again, once (as the chapel door does)
-    if (!sun) { let top = leaves[0]; while (top.parent) top = top.parent; top.traverse(o => { if (o.isDirectionalLight && o.castShadow) sun = o; }); }
-    if (sun) sun.shadow.needsUpdate = true;
-  });
+  // the leaves' swing (hatch.js): the right one, with the weather strip, leads opening; the left one leads closing
+  let sun = null, shade = 0;
+  const hatch = hangHatch({ leaves: leaves.map((object, i) => ({ object, side: i ? -1 : 1, strip: !!i, rest: OPEN })), blocks: [shut], note: (...a) => ctx.sound?.note?.(...a),
+    inTheWay: () => { const w = walker(); return !!w && inWell(w.pos.x, w.pos.z); },
+    moved: (day, resting) => { pitMesh.visible = day > 0.0005; open = hatch ? hatch.open : open;
+      // the sun's shadows follow them a few times on the way, and once more at rest
+      if (!resting && ++shade % 12) return;
+      if (!sun) { let top = leaves[0]; while (top.parent) top = top.parent; top.traverse(o => { if (o.isDirectionalLight && o.castShadow) sun = o; }); }
+      if (sun) sun.shadow.needsUpdate = true; } });
+  scene.userData.hatch = hatch; ctx.animated.push((t, dt) => hatch.update(dt));
   // E: on the shut doors, open them; on an open leaf, close them (not from down the steps); on the steps, go down
   const centre = f.w(0, 2.0, 3.0), leafAt = i => {
     const m = new THREE.Matrix4().copy(leafParts[i].world).multiply(new THREE.Matrix4().makeRotationZ((i ? -1 : 1) * OPEN));
@@ -316,7 +288,7 @@ function cellarLife(ctx, f, pit, leafParts) {
   };
   const openAt = [leafAt(0), leafAt(1)];
   const set = o => {
-    open = o; aim = o ? 1 : 0; shut.off = o;
+    open = o; hatch.set(o);
     for (const [i, e] of ents.entries()) { const p = o ? openAt[i] : centre; Object.assign(e, { x: p.x, y: p.y, z: p.z, size: o ? 1.1 : 1.6 }); }
   };
   const ents = [0, 1].map(i => ({ x: centre.x, y: centre.y, z: centre.z, size: 1.6,
@@ -325,15 +297,7 @@ function cellarLife(ctx, f, pit, leafParts) {
     act: () => { if (!below()) set(!open); } }));
   for (const e of ents) ctx.interact.push(e);
   const door = f.w(0, 0.6, 0.1);      // (about where the eye falls on it, standing at the bottom)
-  let going = false;
-  const descend = () => {
-    if (going) return; going = true;      // the view fades to black, then on to the site under the island
-    const veil = document.createElement('div');
-    veil.style.cssText = 'position:fixed;inset:0;z-index:7;pointer-events:none;background:#000;opacity:0;transition:opacity 1.2s ease-in';
-    document.body.appendChild(veil); requestAnimationFrame(() => { veil.style.opacity = '1'; });
-    addEventListener('pageshow', () => { going = false; veil.remove(); }, { once: true });
-    setTimeout(() => { location.assign(basementAddress() + '?from=house'); }, 1300);
-  };
+  const descend = () => setOff(basementAddress() + '?from=house', { line: 'Going down to the basement.', fade: 0.9 });
   ctx.interact.push({ x: door.x, y: door.y, z: door.z, size: 1.3,
     get reach() { return open && below() ? 4.6 : 0; },
     label: () => 'go down', act: descend });
@@ -342,11 +306,12 @@ function cellarLife(ctx, f, pit, leafParts) {
   let above = false;
   ctx.animated.push(() => {
     const w = walker(); if (!w) return;
+    if (Math.hypot(w.pos.x - centre.x, w.pos.z - centre.z) < (open ? 30 : 12)) fetchAhead('basement');      // (at the doors: what is below is sent for)
     const low = open && inWell(w.pos.x, w.pos.z) && local(w.pos.x, w.pos.z)[1] < HOP;
     if (low && above) descend();
     above = !low;
   });
-  if (Q.has('cellaropen')) { set(true); k = 1; pose(); }
+  if (Q.has('cellaropen')) { set(true); hatch.put(1); }
 
   // ---- the skylight: the shaft and the glow far down it, and the glass ----
   // Looking down through the clear eye you look down a shaft: nineteen feet of coursed stone, paler at the top where the

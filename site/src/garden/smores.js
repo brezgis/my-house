@@ -18,6 +18,7 @@
 // frame unless the bell is swinging or a marshmallow is in the hand.
 
 import * as THREE from 'three';
+import { sides } from 'shared/kit/geom.js';
 
 const RADIUS = 6.5, SECS = 5;                       // how near the fire it toasts, and how long it takes to turn golden
 const BURNT = 1.8, BLACK = new THREE.Color(0x1c1612);   // left in the heat after that, it darkens, and at BURNT it is charcoal
@@ -37,7 +38,7 @@ function merged(parts) {
   return out;
 }
 const box = (w, h, d, x, y, z, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
-const cyl = (r, h, x, y, z, seg = 8, r2 = r) => new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y, z);
+const cyl = (r, h, x, y, z, seg = 8, r2 = r) => new THREE.CylinderGeometry(r2, r, h, sides(r, seg)).translate(x, y, z);
 const rod = (r, a, b, seg = 5) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), L = d.length(); return new THREE.CylinderGeometry(r, r, L, seg).translate(0, L / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(A.x, A.y, A.z); };
 
 export function smoresLife(ctx, K, items) {

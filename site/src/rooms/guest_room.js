@@ -39,7 +39,7 @@ export default function (kit) {
   const n2 = gb.sub(-3.65, 0.06);                                        // toward the door
   kit.nightstand(n2, { w: 1.5, d: 1.2, h: 1.9 });
   tableLamp(n2, 0.25, 0.55, nz, 'c#c9b48a/0.4'); bookStack(n2, -0.3, 0.55, nz, 2);
-  P.dish(n2, -0.3, 0.98, nz + 0.0, { mat: 'c#cfcbc4/0.2', r: 0.14 });
+  model('mouse_netsuke', n2, -0.32, 0.98, nz, 0, { turn: 0.5 });
 
   // ---- Luggage rack at the foot of the bed, the suitcase waiting on it ----
   const lr = fr(36.15, 4.95, F2, 3);
@@ -61,9 +61,9 @@ export default function (kit) {
   pr.box('oak_light#8a6a48', -2.4, 2.4, 0, 0.08, 5.3, 5.62, G);
   for (const x of [-1.9, -0.4, 1.0, 2.0]) P.rod(pr, 'oak_light#8a6a48', [x, 0.08, 5.45], [x, 0.36, 5.5], 0.04, 8);
   kit.coatOnPeg(pr, -1.9, 0.3, 5.5, 'linen#cfcbc4', 'shirt');
-  kit.coatOnPeg(pr, -0.4, 0.3, 5.5, 'wool#e6e0d4', 'coat');                     // a robe for the guest
-  pr.soft('c#c9b48a/0.9', 0.75, 1.25, 0.12, 0.3, 4.15, 5.35, 0.05); P.rod(pr, 'c#c9b48a/0.9', [0.85, 0.25, 5.35], [1.0, 0.36, 5.5], 0.02, 4);   // a canvas tote
-  pr.soft('c#7a9a6a/0.9', 1.85, 2.0, 0.16, 0.3, 3.6, 5.52, 0.04); pr.soft('c#7a9a6a/0.9', 2.02, 2.17, 0.18, 0.32, 3.9, 5.52, 0.04);   // a scarf over the end peg
+  kit.coatOnPeg(pr, -0.4, 0.3, 5.5, 'wool#e6e0d4', 'robe');                     // a robe for the guest
+  kit.toteBag(pr, 1.0, 0.26, 3.75, 'linen#c9b48a', { w: 1.0, h: 1.15, loop: 0.62 });      // a canvas tote
+  kit.scarf(pr, 2.0, 0.28, 5.5, 'wool#7a9a6a', { l1: 1.8, l2: 1.45, w: 0.42 });      // a scarf over the end peg
   const dk = fr(39.6, 12.3, F2, 2);
   P.legs(dk, -1.7, 1.7, 0.05, 1.75, 2.5, 'oak_light#8a6a48', { leg: 0.15 });
   kit.diningChair(dk, 0.3, 2.2, { dq: 2, back: 'ladder', seat: 'linen#8a8f7a' });
@@ -72,6 +72,7 @@ export default function (kit) {
   // the note, propped against a little vase, and a dish of wrapped chocolates
   kit.sign(dk.sub(0.0, 0.5, 2.5 + 0.28, 0), 0, 0, 0, 0.55, 0.42, (g, w, h) => { g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h); g.fillStyle = '#3a3f5a'; g.font = 'italic 34px serif'; g.textAlign = 'center'; g.fillText('Welcome!', w / 2, h * 0.32); g.font = 'italic 19px serif'; g.fillText('towels on the bed, robe on the peg', w / 2, h * 0.55); g.fillText('wifi: auntiecat / tea downstairs', w / 2, h * 0.72); g.fillText('xx', w / 2, h * 0.9); }, { cw: 300, ch: 230 });
   dk.box('c#cfcbc4/0.9', -0.3, 0.3, 0.42, 0.46, 2.5, 2.55);
+  model('lighthouse_inkwell', dk, -0.03, 1.02, 2.5, 0, { turn: 0.25 });
   P.dish(dk, 0.55, 1.05, 2.5, { mat: 'c#cfcbc4/0.2', r: 0.2 });
   for (const [dx, dy, c] of [[-0.06, 0.02, 'c#c9a24a/0.4'], [0.07, -0.04, 'c#7a3b2e/0.4'], [0.02, 0.08, 'c#2a3549/0.4']]) dk.soft(c, 0.55 + dx - 0.06, 0.55 + dx + 0.06, 1.05 + dy - 0.05, 1.05 + dy + 0.05, 2.52 + dx * 0.05, 2.58 + dx * 0.05, 0.02);
   P.stems(dk, -0.45, 0.6, 2.5, 'c#f0d880/0.9', 5, { jar: 'c#b8c4c8/0.2' });

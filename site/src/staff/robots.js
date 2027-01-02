@@ -24,6 +24,8 @@
 //
 // Each robot is an Agent whose current task is a generator (see agent.js).
 
+import { kindOf } from 'shared/dialogue/bubbles.js';
+import { handover, apart } from 'shared/dialogue/company.js';
 import { Agent, weighted } from 'shared/faculty/agent.js';
 import { Mover } from './nav.js';
 import { buildRobot, ROBOT_SPECS } from './models.js';
@@ -79,7 +81,7 @@ export class Robot extends Agent {
     this.m = new Mover(this.nav, { need: opts.need ?? 2, opener: !opts.nav, speed: this.spec.speed, turn: 2.2, ease: 1.6 });
     this.m.avoid = (x, z) => H.blocked(this, x, z, 1.25);
     this.m.onDoor = d => this.openDoor(d);
-    this.bubble = H.bubbles.make(this.spec.short);
+    this.bubble = H.bubbles.make(this.spec.short); this.bubble.begin = () => this.began();
     this.expr = 'neutral'; this.exprUntil = 0; this.drop = 0; this.anim = null; this.spin = 0;
     this.carrying = null; this.fetching = null; this.drinkObj = null; this.forGuest = false;
     this.greetedAt = -1e9; this.hostEndedAt = -1e9; this.engagedUntil = 0; this.lastBackoff = 0;
@@ -106,20 +108,23 @@ export class Robot extends Agent {
     return text.replace(/\{(\w)(\w*)\}/g, (_, a, b) => { const v = map[(a + b).toLowerCase()] ?? ''; return a === a.toUpperCase() ? cap(v) : v; });
   }
   // toGuest: turn to her and hold still while speaking (the default when she is near)
-  say(text, { expr = null, secs = null, extra, toGuest = true } = {}) {
+  // kind: what the line counts as when its turn is settled (shared/dialogue/bubbles.js); by default a reply while her card
+  // is open, and otherwise a thing said to her, or a mutter
+  say(text, { expr = null, secs = null, extra, toGuest = true, kind = null } = {}) {
     if (!toGuest && (secs ?? 0) < 1e5 && this.H.talk?.robot !== this && this.H.guestsTalking?.()) return '';      // a remark to nobody in particular waits while a guest is speaking, or she is talking with one
     if (typeof window !== 'undefined') window.__said?.push(`${this.name}: ${text}`);      // tests may collect what is said
     const H = this.H, t = this.fill(text, extra);
     const dur = Math.max(secs ?? 0, Math.min(15, 2.6 + t.length * 0.075));      // as bubbles.js: long enough to read
-    this.bubble.say(t, dur, H.now);
-    this.expr = expr ?? (/!/.test(t) ? 'happy' : /\?$/.test(t) ? 'surprised' : ['sass', 'neutral', 'happy', 'wink'][Math.floor(H.rnd() * 4)]);
-    this.exprUntil = H.now + Math.min(6, 1.5 + t.length * 0.05);
+    this.bubble.say(t, dur, H.now, undefined, kind ?? (!toGuest ? 'idle' : this.H.talk.robot === this ? 'answer' : 'say'));
+    this.face = expr ?? (/!/.test(t) ? 'happy' : /\?$/.test(t) ? 'surprised' : ['sass', 'neutral', 'happy', 'wink'][Math.floor(H.rnd() * 4)]);
+    this.faceFor = Math.min(6, 1.5 + t.length * 0.05);
     this.lines++; H.events.lines++;
     if (toGuest && this.visitorDist() < 14) this.engagedUntil = Math.max(this.engagedUntil, H.now + dur);
-    if (H.near(this, 20)) H.chirp(this.spec.chirp, 0.05, this);
     return t;
   }
-  line(pool, opts = {}) { const list = VOICE[this.key][pool]; if (!list) return null; return this.say(this.H.bag(`${this.key}.${pool}`, list), opts); }
+  // (as the line goes up: one that is never heard has no face and no voice)
+  began() { const H = this.H; if (this.face) { this.expr = this.face; this.exprUntil = H.now + this.faceFor; } if (H.near(this, 20)) H.chirp(this.spec.chirp, 0.05, this); }
+  line(pool, opts = {}) { const list = VOICE[this.key][pool]; if (!list) return null; const k = kindOf(pool); return this.say(this.H.bag(`${this.key}.${pool}`, list), this.H.talk.robot === this || k === 'say' ? opts : { ...opts, kind: k }); }
   get engaged() { return this.H.now < this.engagedUntil || this.H.talk.robot === this; }
   // Held by her (robokit/attend.js engageVisitor): she has come up to it and stands there with it, or has just
   // finished talking to it and not yet stepped away. It waits on her, turned to her, as when engaged (update, 1),
@@ -142,7 +147,7 @@ export class Robot extends Agent {
   // ---- talking with the guest -------------------------------------------------------------------
   label() {
     if (this.carrying && this.forGuest) return `take the ${this.carrying.name} from ${this.name}`;
-    if (this.H.talk.robot === this) return 'next line (or 1–3)';
+    if (this.H.talk.robot === this) return '';
     return `talk to ${this.name}`;
   }
   act() {
@@ -237,7 +242,8 @@ export class Robot extends Agent {
   // Greet once she has had a moment to arrive; the best-placed greeter on her floor does it
   wantsToGreet() {
     const H = this.H, v = H.visitor;
-    if (!this.inDomain() || v.f !== this.f || H.host || H.now - v.since < 3.5 || H.now - this.greetedAt < 300 || H.now - H.lastHostEnd < 45) return false;
+    if (!this.inDomain() || v.f !== this.f || H.host || H.now - v.since < 3.5 || H.now - H.lastHostEnd < 45) return false;
+    const M = H.dialogue.memory; if (M.greeted(this.key) < 600 || M.greeted('at.' + v.room) < 180) return false;      // (a hello already, from this one or in this room)
     const d = this.visitorDist(); if (d > 24 || !this.seeGuest()) return false;
     const better = H.robots.find(r => r !== this && r.f === v.f && r.interruptible && r.traits.greeter > this.traits.greeter && r.visitorDist() < 30);
     return !better;
@@ -370,6 +376,9 @@ export class Robot extends Agent {
     const s = this.hostSpot() ?? (this.inLane() ? this.roomSpot(4) : null);
     if (s && (this.visitorDist() > 8 || this.inLane())) yield* this.go(s.f, s.x, s.z, { tries: 1, until: () => this.visitorDist() < 7 && !this.inLane() });      // (not greeting her from a doorway)
     yield* this.wait(0.6, () => { this.m.faceTo(v.x, v.z, H.dt); return false; });
+    yield* this.wait(5, () => { this.m.faceTo(v.x, v.z, H.dt); return H.ctx.headless || H.bubbles.hears(this.bubble) || this.visitorDist() > 20; });      // (until she looks this way, and nobody else is speaking)
+    if (this.visitorDist() > 20 || H.talk.robot) { if (H.host === this) H.host = null; H.lastHostEnd = H.now - 30; return; }
+    H.dialogue.met(this, v.room);
     const mk = this.memKey ?? 'greeted', first = !H.mem[mk]; H.mem[mk] = true;
     if (first && this.welcomeNew()) { yield* this.wait(0.2); while (this.engaged) yield; }
     else {
@@ -547,28 +556,30 @@ export class Robot extends Agent {
   }
   *deliver() {
     const H = this.H, v = H.visitor;
-    let arrived = 0, nextWait = 0, away = 0, replan = 0;
+    let replan = 0, room = null, held = 0; const E = handover();      // (when it is held out, when that is said again, and when it is over: shared/dialogue/company.js)
     while (this.carrying) {
-      if (!v.present) { away += H.dt; if (away > 20) { this.dropDrink(); return; } yield; continue; }
-      away = 0;
-      const d = this.visitorDist();
-      if (d > 4.2) {
+      const d = this.visitorDist(), stop = apart({ close: v.seated, seen: d > 12 || this.seeGuest() }), close = d <= stop + 0.8 || (d < 14 && held > 2.5 && this.seeGuest());      // (or as near as it can get: she stands in a doorway, or behind a table)
+      held = d > stop + 0.8 && d < 14 && this.m.v < 0.15 ? held + H.dt : d <= stop + 0.8 ? 0 : Math.max(0, held - H.dt * 3);
+      const todo = E.step(H.now, H.dt, { here: this.inDomain(), near: close, home: !room || v.room === room }), what = { drink: this.carrying.name };
+      if (todo === 'keep') this.line('selfDrink', { extra: what, expr: 'sass' });
+      if (todo === 'keep' || todo === 'drop') { this.inter.reach = 8; this.dropDrink(); return; }
+      if (E.away) { this.m.stop(); yield; continue; }      // (she has gone out, or walked away from it: it waits a little where it is)
+      this.inter.reach = close ? Math.max(8, d + 3) : 8;      // (held out from where it is: in reach from where she is)
+      if (!close) {
         if (H.now > replan) {
           replan = H.now + 1.2;
-          const k = Math.max(0.01, d), tx = d < 40 ? v.x + ((this.x - v.x) / k) * 3.4 : v.x, tz = d < 40 ? v.z + ((this.z - v.z) / k) * 3.4 : v.z;
+          const k = Math.max(0.01, d), tx = d < 40 ? v.x + ((this.x - v.x) / k) * stop : v.x, tz = d < 40 ? v.z + ((this.z - v.z) / k) * stop : v.z;
           if (!this.m.goTo(v.f, tx, tz)) this.m.goTo(v.f, v.x, v.z);
         }
         this.m.update(H.dt, d > 12 ? 1.3 : 0.9);
-        if (arrived && d > 9 && H.now > nextWait) { nextWait = H.now + 16; this.line('waiting', { extra: { drink: this.carrying.name }, toGuest: false }); }
       } else {
         this.m.stop(); this.m.faceTo(v.x, v.z, H.dt);
-        if (!arrived) { arrived = H.now; nextWait = H.now + 16; this.line('deliver', { extra: { drink: this.carrying.name }, expr: 'happy' }); H.events.deliveries++; }
-        else if (H.now > nextWait) { nextWait = H.now + 16; this.line('waiting', { extra: { drink: this.carrying.name }, expr: 'sass' }); }
+        if (todo === 'offer') { room = v.room; this.line('deliver', { extra: what, expr: 'happy' }); H.events.deliveries++; } else if (todo === 'wait') this.line('waiting', { extra: what, expr: 'sass' });
       }
-      if (arrived && H.now - arrived > 90) { this.line('selfDrink', { extra: { drink: this.carrying.name }, expr: 'sass' }); this.dropDrink(); return; }
       yield;
     }
     // handed over: step back to a polite distance
+    this.inter.reach = 8;
     const s = this.hostSpot(); if (s) yield* this.go(s.f, s.x, s.z, { tries: 1 });
   }
   // Collect an empty from a table (or from her hand) and offer another
@@ -712,8 +723,9 @@ export class Robot extends Agent {
       convo.ready++;
       yield* this.wait(16, () => convo.ready >= 2);
       for (const [who, text] of script.lines) {
+        if (H.talk.robot) break;      // (she has spoken to somebody: they leave it there)
         const sp = who === 'a' ? this : p, other = who === 'a' ? p : this;
-        const t = sp.say(text, { extra: { other: other.name }, toGuest: false });
+        const t = sp.say(text, { extra: { other: other.name }, toGuest: false, kind: 'chat' });
         const end = H.now + Math.min(6.5, 2.4 + t.length * 0.05);
         while (H.now < end) { this.m.faceTo(p.x, p.z, H.dt); yield; }
       }

@@ -75,6 +75,6 @@ export default function (kit) {
   // ---- A pouf (out of the way between the wardrobe and the door), a cardigan thrown over it ----
   const pf = fr(35.8, 34.3, F2);
   pf.cyl('wool#c9ad9a', 0, 0, 0, 1.2, 0.58, 0.58, 22); pf.cyl('wool#c9ad9a', 0, 0, 1.18, 1.25, 0.5, 0.5, 22); pf.block(-0.58, 0.58, -0.58, 0.58, 0, 1.5);
-  pf.soft('wool#7a9a6a', -0.4, 0.62, -0.35, 0.2, 1.25, 1.33, 0.04); pf.soft('wool#7a9a6a', 0.58, 0.66, -0.3, 0.12, 0.62, 1.3, 0.035);   // its sleeve hanging down the side
+  kit.coatFolded(pf, 0.02, -0.05, 1.245, 'wool#7a9a6a', { w: 0.95, d: 0.66, rz: 0.35 });
   seat(pf, 0, 0, 1.25, 'sit on the pouf');
 }

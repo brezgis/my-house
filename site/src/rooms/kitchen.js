@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { BRASS, STEEL, BLACK, DARK, G } from 'shared/kit.js';
 import { wx, wz } from 'shared/builder.js';
 import { F1 } from '../house.js';
-import { lathe, sweep, rng, loft } from 'shared/kit/geom.js';
+import { lathe, sweep, rng, loft, sides, ballGeo } from 'shared/kit/geom.js';
 import { photoDraw } from '../photos.js';
 
 const TAU = Math.PI * 2;
@@ -52,44 +52,25 @@ export function tools(kit, seed = 1) {
   const ves = (f, mat, x, y, z, prof, seg = 18) => put(f, lathe(prof, { seg }), mat, x, y, z);
   // A lying cylinder: ax 'x' along the frame, 'y' out from the wall, 'z' upright.
   function hcyl(f, mat, ax, x, y, z, len, r0, r1 = r0, seg = 12, open = false) {
-    const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, open);
+    const g = new THREE.CylinderGeometry(r1, r0, len, sides(Math.max(r0, r1), seg), 1, open);
     if (ax === 'x') g.rotateZ(-Math.PI / 2); else if (ax === 'z') g.rotateX(Math.PI / 2);
     g.translate(x, y, z); put(f, g, mat);
   }
   // A ball (squashed by sz), sitting on z.
   function ball(f, mat, x, y, z, r, seg = 10, sz = 1) {
-    const g = new THREE.SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.6)));
+    const g = ballGeo(r, seg);
     g.rotateX(Math.PI / 2); g.scale(1, 1, sz); g.translate(x, y, z + r * sz); put(f, g, mat);
   }
   const tube = (f, mat, path, r, seg = 6, caps = false) => put(f, sweep(path, r, { seg, caps }), mat);
   // Fruit, turned: apple, orange, lemon (lying), pear, tomato.
-  function fruit(f, kind, x, y, z, s = 1) {
-    const r = { apple: 0.13, orange: 0.14, lemon: 0.11, pear: 0.11, tomato: 0.11, lime: 0.09, plum: 0.09, onion: 0.12, potato: 0.12 }[kind] * s;
-    const col = { apple: pick(['c#a8231c/0.45', 'c#b8361f/0.45', 'c#8f1d18/0.45', 'c#c9a33a/0.5']), orange: 'c#e0851f/0.6', lemon: 'c#e8c73a/0.55', pear: pick(['c#b9b24a/0.55', 'c#a88f3a/0.6']),
-      tomato: 'c#c0321e/0.35', lime: 'c#6f9a2e/0.5', plum: 'c#4a2240/0.4', onion: 'c#b87d3a/0.7', potato: 'c#a88a5a/0.95' }[kind];
-    if (kind === 'pear') { ves(f, col, x, y, z, [[0, 0], [r * 0.7, r * 0.1], [r, r * 0.7], [r * 0.85, r * 1.3], [r * 0.45, r * 1.8], [r * 0.3, r * 2.15], [0, r * 2.25]], 12); tube(f, 'c#4a3a24/0.8', [[x, y, z + r * 2.2], [x + 0.02, y, z + r * 2.55]], 0.012, 4); return; }
-    if (kind === 'lemon' || kind === 'lime') { const g = new THREE.SphereGeometry(r, 12, 8); g.scale(1.35, 1, 1); g.rotateZ(rnd() * 3); g.translate(x, y, z + r * 0.95); put(f, g, col); return; }
-    if (kind === 'potato') { const g = new THREE.SphereGeometry(r, 9, 6); g.scale(1.3, 0.95, 0.75); g.rotateZ(rnd() * 3); g.translate(x, y, z + r * 0.72); put(f, g, col); return; }
-    const sq = kind === 'tomato' || kind === 'onion' ? 0.82 : kind === 'apple' ? 0.92 : 0.95;
-    ves(f, col, x, y, z, [[0, r * 0.12], [r * 0.6, 0], [r * 0.95, r * 0.45 * sq], [r, r * sq], [r * 0.9, r * 1.55 * sq], [r * 0.45, r * 1.88 * sq], [0, r * 1.75 * sq]], 12);
-    if (kind === 'apple' || kind === 'pear') tube(f, 'c#4a3a24/0.8', [[x, y, z + r * 1.7], [x + 0.015, y, z + r * 2.05]], 0.01, 4);
-    if (kind === 'onion') tube(f, 'c#c9a46a/0.8', [[x, y, z + r * 1.6], [x, y, z + r * 2.1]], 0.02, 4);
-  }
+  const fruit = (f, kind, x, y, z, s = 1) => kit.fruit(f, kind, x, y, z, s, { pick, rnd });      // (engine/src/kit/food.js)
   // A bunch of grapes, hanging down from z.
   function grapes(f, x, y, z, col = 'c#4a2a48/0.35') {
     for (let i = 0; i < 16; i++) { const k = i / 16, rr = 0.11 * (1 - k * 0.6); ball(f, col, x + Math.cos(i * 2.4) * rr, y + Math.sin(i * 2.4) * rr, z + k * 0.3, 0.04, 7); }
   }
   // A leafy plant in a pot. leaves: count, len, w width, up, out, droop; pot colour / size.
   const LSH = Array.from({ length: 6 }, (_, i) => [0.16 * Math.cos(i / 6 * TAU), Math.sin(i / 6 * TAU)]);
-  function leaves(f, x, y, z, o = {}) {
-    const n = o.n ?? 12, len = o.len ?? 0.5, w = o.w ?? 0.06, col = o.col ?? LEAF, sp = o.spread ?? 0.06;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd() * 0.8, L = len * (0.65 + rnd() * 0.55), up = (o.up ?? 0.85) * (0.75 + rnd() * 0.4), out = (o.out ?? 0.55) * (0.6 + rnd() * 0.7), droop = o.droop ?? 0.5;
-      const bx = x + Math.cos(a) * sp * rnd(), by = y + Math.sin(a) * sp * rnd(), pts = [];
-      for (let k = 0; k <= 5; k++) { const t = k / 5; pts.push([bx + Math.cos(a) * out * L * t, by + Math.sin(a) * out * L * t, z + L * (up * t - droop * out * t * t)]); }
-      put(f, sweep(pts, t => w * Math.pow(Math.sin(Math.PI * Math.min(0.97, 0.06 + t * 0.94)), 0.75) + 0.003, { shape: LSH, seg: 6 }), pick(col));
-    }
-  }
+  const leaves = (f, x, y, z, o = {}) => kit.spray(f, x, y, z, { col: LEAF, ...o }, rnd, pick);
   function potted(f, x, y, z, o = {}) {
     const r = o.r ?? 0.2, h = o.h ?? r * 1.4, pot = o.pot ?? CLAY;
     ves(f, pot, x, y, z, [[0, 0], [r * 0.72, 0], [r * 0.95, h * 0.9], [r * 1.08, h * 0.92], [r * 1.08, h], [r * 0.93, h], [r * 0.9, h * 0.86], [0, h * 0.86]], o.seg ?? 16);

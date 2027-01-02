@@ -22,10 +22,10 @@ export function setupToys(ctx) {
   ctx.animated.push(() => { for (const m of modes) if (m.active && !ctx.walker.seated) { m.active = false; m.leave?.(); } });
   const hold = (m, seat, pitch) => { for (const o of modes) if (o.active && o !== m) { o.active = false; o.leave?.(); } ctx.walker.sit(seat); ctx.walker.pitch = pitch; m.active = true; };
 
-  chess(ctx, modes, hold).catch(e => console.warn('chess', e));
+  const set = chess(ctx, modes, hold).catch(e => console.warn('chess', e));
   telescope(ctx, modes, hold);
   globe(ctx);
-  import('./jigsaw.js').then(m => m.setupJigsaw(ctx, modes, hold)).catch(e => console.warn('jigsaw', e));      // the jigsaw on the dining table
+  return Promise.all([set, import('./jigsaw.js').then(m => m.setupJigsaw(ctx, modes, hold)).catch(e => console.warn('jigsaw', e))]);      // the jigsaw on the dining table
 }
 
 // ------------------------------------------------------------------------------------------

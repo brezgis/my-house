@@ -4,9 +4,9 @@
 // small enamel timetable plate, a ribbon of a windsock tied to the top, and one tiny lantern. On the
 // ground nothing but a patch worn in the grass and three flat stones. Dandelion does the rest herself:
 // she comes down level with the lawn just off the brink and runs out her own gangplank to the grass.
-// The next stop on the line is the Landing on Vesper Street (~/projects/town_walk places.js), which
+// The next stop on the line is the Landing on Vesper Street (my-town places.js), which
 // has the full mast, shelter and boards; this post answers it in the same colours and the same hand.
-// The one after is the Landing at Cloud Spring Harbor (~/projects/school airline.js), and then round to here again.
+// The one after is the Landing at Cloud Spring Harbor (cloud-spring-harbor airline.js), and then round to here again.
 //
 // The bus and its flying are shared with the town and the school (airship/bus.js, airship/ride.js); what is
 // this island's is here: where the stop stands, the paths in and out, the pleasure flight round the island

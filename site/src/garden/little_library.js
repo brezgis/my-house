@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAINT, GLOW } from 'shared/grounds/tools.js';
 import { rng } from 'shared/grounds/cards.js';
+import { sides } from 'shared/kit/geom.js';
 
 // ---- A frame: local x to the right, y up, z toward the viewer; turned by yaw (facing +z turned
 // by yaw, as a model does) and placed. Parts go into the garden's shared meshes, or into a sink. ----
@@ -45,13 +46,13 @@ function frame(K, m, yaw, sink, rx = 0) {
       if (!plain(mat)) feetUV(g, o.uv ?? 1);
       out(mat, g);
     },
-    cyl(mat, x, y0, y1, z, r0, r1 = r0, seg = 12) { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, seg); g.translate(x, (y0 + y1) / 2, z); out(mat, g); },
+    cyl(mat, x, y0, y1, z, r0, r1 = r0, seg = 12) { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, sides(Math.max(r0, r1), seg)); g.translate(x, (y0 + y1) / 2, z); out(mat, g); },
     lathe(mat, x, y, z, prof, seg = 12, s = 1) { const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r * s, h * s)), seg); g.translate(x, y, z); out(mat, g); },
     sphere(mat, x, y, z, r, sy = 1, detail = 1, sx = 1, sz = 1) { const g = new THREE.IcosahedronGeometry(r, detail); g.scale(sx, sy, sz); g.translate(x, y, z); out(mat, g); },
     tube(mat, a, b, rad, seg = 6) { f.beam(mat, a, b, rad * 2, rad * 2, seg); },
     beam(mat, a, b, w, h = w, seg = 0) {
       const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), len = d.length();
-      const g = seg ? new THREE.CylinderGeometry(w / 2, w / 2, len, seg, 1, true) : new THREE.BoxGeometry(w, len, h).toNonIndexed();
+      const g = seg ? new THREE.CylinderGeometry(w / 2, w / 2, len, sides(w / 2, seg), 1, true) : new THREE.BoxGeometry(w, len, h).toNonIndexed();
       g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(A.x, A.y, A.z);
       if (!plain(mat) && !seg) feetUV(g, 1);
       out(mat, g);

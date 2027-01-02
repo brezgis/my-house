@@ -23,8 +23,8 @@ export default function (kit) {
   const m = fr(16.15, 17.8, F1 + 4.8, 1);
   model('mantel_clock_01', m, -2.3, -0.2, 0); candle(m, 2.2, -0.2, 0, 0.7); candle(m, 2.6, -0.15, 0, 0.5); candle(m, 2.95, -0.22, 0, 0.6);
   model('antique_ceramic_vase_01', m, 3.35, -0.2, 0, 0, { scale: 0.6 });
-  model('carved_wooden_elephant', m, -1.55, -0.22, 0, 0, { turn: 0.3, scale: 1.2 }); P.photoFrame(m, -1.0, -0.22, 0, 0.36, 0.46, 51, BRASS, 'people');
-  P.bowl(m, 0.95, -0.22, 0, 0.2, 'c#8fa8a0/0.3'); jarCandle(m, 1.55, -0.24, 0, { label: 'c#d9b8a0/0.6', r: 0.15, tall: 0.32, lid: false });
+  model('wowro_birds', m, -1.5, -0.2, 0, 0, { turn: 0.12 }); P.photoFrame(m, -0.72, -0.22, 0, 0.36, 0.46, 51, BRASS, 'people');
+  P.bowl(m, 0.95, -0.22, 0, 0.2, 'c#8fa8a0/0.3'); model('hutsul_egg', m, 0.95, -0.22, 0.03, 0, { shade: false }); jarCandle(m, 1.55, -0.24, 0, { label: 'c#d9b8a0/0.6', r: 0.15, tall: 0.32, lid: false });
   picture(fr(16.7, 17.8, F1, 1), 'golden_autumn', 0, 6.45, 4.0, 2.57, { frame: 'c#8a6b33/0.45/0.6', border: 0.2 });
   picture(fr(0.5, 14.6, F1, 3), 'the_kiss', 0, 4.9, 3.3, 3.3, { frame: 'c#8a6b33/0.45/0.6', border: 0.18 });
   picture(fr(11.95, 29.5, F1, 2), 'savrasov_rooks', 0, 4.8, 1.0, 1.31, { frame: 'c#8a6b33/0.45/0.6', border: 0.1 });        // on the pier between the west windows
@@ -65,7 +65,7 @@ export default function (kit) {
   ws(0.5, 2.5, 19.2, 29.5, 1.5, 23.5, 3); ws(2.5, 10.8, 27.5, 29.5, 6.5, 28.5, 2);
   // scatter cushions (the kit's stuffed ones) propped against the windows, each at its own angle, clear of the window stools
   for (const [Y, c, w, tilt, turn] of [[20.4, MUSTARD, 1.25, 0.38, 0.1], [26.5, SAGE, 1.35, 0.3, -0.14]]) kit.cushion(fr(0.5, Y, F1, 3), 0, 0.64, 1.65, w, w * 0.95, c, { tilt, turn, thick: 0.42 });
-  for (const [X, c, w, tilt, turn] of [[1.55, RUST, 1.2, 0.44, 0.3], [4.2, CREAM, 1.3, 0.33, -0.08], [9.6, NAVY, 1.25, 0.42, 0.16]]) kit.cushion(fr(X, 29.5, F1, 2), 0, 0.64, 1.65, w, w * 0.95, c, { tilt, turn, thick: 0.42 });
+  for (const [X, c, w, tilt, turn] of [[2.15, RUST, 1.2, 0.44, 0.3], [4.2, CREAM, 1.3, 0.33, -0.08], [9.05, NAVY, 1.25, 0.42, 0.16]]) kit.cushion(fr(X, 29.5, F1, 2), 0, 0.64, 1.65, w, w * 0.95, c, { tilt, turn, thick: 0.42 });
   bookStack(fr(7.5, 28.6, F1 + 1.66, 2), 0, 0, 0, 4);
   P.folded(fr(5.75, 28.55, F1 + 1.66, 2), 0, 0, 0, 1.1, 0.8, ['wool#6c7a60', 'wool#c9c0ac']);   // spare throws on the window seat
   floorLamp(fr(3.3, 26.6, F1), 0, 0); B.block(3.0, 3.6, 26.3, 26.9, F1, F1 + 5.5);

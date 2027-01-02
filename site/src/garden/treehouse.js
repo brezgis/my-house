@@ -29,7 +29,7 @@ import { POND } from './pond.js';
 import { POT } from './potager.js';
 import { CHAPEL } from './chapel.js';
 import { oakBones, inWood, isPaint, Sheet, quad, netPatch, makeMovers, drawSheet, drawGlow, prep, paintColour, RECT, BOOKS } from './treehouse_bits.js';
-import { softBox, pillow, sheet as cloth } from 'shared/kit/geom.js';      // the house's own soft shapes (cushions, pillows, cloth)
+import { softBox, pillow, sheet as cloth, sides } from 'shared/kit/geom.js';      // the house's own soft shapes (cushions, pillows, cloth)
 
 export const TREEHOUSE = { x: 106, z: 29, deck: 15 };
 const TX = TREEHOUSE.x, TZ = TREEHOUSE.z, D = TREEHOUSE.deck;
@@ -88,12 +88,12 @@ function build(K, opts) {
   };
   const tube = (mat, a, b, rad, seg = 5, own = true) => {
     const A = V(a), d = V(b).sub(A), len = d.length(); if (len < 0.005) return;
-    const g = new THREE.CylinderGeometry(rad, rad, len, seg, 1, true); g.translate(0, len / 2, 0);
+    const g = new THREE.CylinderGeometry(rad, rad, len, sides(rad, seg), 1, true); g.translate(0, len / 2, 0);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(A.x, A.y, A.z); put(mat, g, own);
   };
   const rope = (mat, pts, rad, seg = 4, own = true) => { for (let i = 1; i < pts.length; i++) tube(mat, pts[i - 1], pts[i], rad, seg, own); };
   const sagged = (a, b, sag, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; });
-  const cyl = (mat, x, y0, y1, z, r0, r1 = r0, seg = 12, own = false) => { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, seg); g.translate(TX + x, (y0 + y1) / 2, TZ + z); put(mat, g, own); };
+  const cyl = (mat, x, y0, y1, z, r0, r1 = r0, seg = 12, own = false) => { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, sides(Math.max(r0, r1), seg)); g.translate(TX + x, (y0 + y1) / 2, TZ + z); put(mat, g, own); };
   const lathe = (mat, x, y, z, prof, seg = 12, own = false) => { const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), seg); g.translate(TX + x, y, TZ + z); put(mat, g, own); };
   const sphere = (mat, x, y, z, rad, sy = 1, detail = 1, own = false) => { const g = new THREE.IcosahedronGeometry(rad, detail); g.scale(1, sy, 1); g.translate(TX + x, y, TZ + z); put(mat, g, own); };
   // a soft shape from the house's kit (kit/geom.js: x along, y to the front, z up), stood into the garden's axes
@@ -141,7 +141,7 @@ function build(K, opts) {
     const bark = (pts) => {      // a root through pts [x, y, z, r], in the oak's own bark (the trees' material)
       for (let i = 1; i < pts.length; i++) {
         const [ax, ay, az, ar] = pts[i - 1], [bx, by, bz, br] = pts[i], A = new THREE.Vector3(TX + ax, ay, TZ + az), d = new THREE.Vector3(TX + bx, by, TZ + bz).sub(A), len = d.length();
-        const g = new THREE.CylinderGeometry(br, ar, len + (i < pts.length - 1 ? br * 0.8 : 0), 7, 1, true), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 2, uv.getY(j) * len / 5);
+        const g = new THREE.CylinderGeometry(br, ar, len + (i < pts.length - 1 ? br * 0.8 : 0), 12, 1, true), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 2, uv.getY(j) * len / 5);
         g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(A.x, A.y, A.z); K.B.mesh('bark', g);
       }
     };
@@ -482,14 +482,14 @@ function build(K, opts) {
 
   // ---- the lights: jar lanterns on two posts, one short string of bulbs under the south eave --------------------------
   for (const [x, y, z] of jars) {
-    const g = new THREE.LatheGeometry([[0.01, 0], [0.14, 0.03], [0.14, 0.38], [0.1, 0.46], [0.01, 0.48]].map(([r, h]) => new THREE.Vector2(r, h)), 8); g.translate(TX + x, y + 0.02, TZ + z); glow(g);
+    const g = new THREE.LatheGeometry([[0.01, 0], [0.14, 0.03], [0.14, 0.38], [0.1, 0.46], [0.01, 0.48]].map(([r, h]) => new THREE.Vector2(r, h)), 14); g.translate(TX + x, y + 0.02, TZ + z); glow(g);
     cyl(BRASS, x, y + 0.48, y + 0.54, z, 0.105, 0.105, 8);
     K.lamp(TX + x, y + 0.3, TZ + z, 0.22, 'lamp'); K.lamps.at(-1).halo = 0.4;      // (they glowed but lit nothing: the deck was black after dark)
   }
   {
     const ze = ZC - HE + 0.1, y = roofY(ze) - 0.3, pts = sagged([RX0 + 0.35, y, ze], [RX1 - 0.35, y, ze], 0.25, 16);
     rope(CABLE, pts, 0.012, 3);
-    for (let i = 1; i < pts.length - 1; i += 2) { const g = new THREE.SphereGeometry(0.13, 8, 5); g.scale(1, 1.2, 1); g.translate(TX + pts[i][0], pts[i][1] - 0.2, TZ + pts[i][2]); glow(g); }
+    for (let i = 1; i < pts.length - 1; i += 2) { const g = new THREE.SphereGeometry(0.13, 14, 9); g.scale(1, 1.2, 1); g.translate(TX + pts[i][0], pts[i][1] - 0.2, TZ + pts[i][2]); glow(g); }
     for (const k of [4, 12]) { K.lamp(TX + pts[k][0], pts[k][1] - 0.3, TZ + pts[k][2], 0.25, 'lamp'); K.lamps.at(-1).halo = 0.55; }      // the string's light on the boards under it, from two points along it
   }
 
@@ -512,7 +512,7 @@ function build(K, opts) {
     T.swing = { x: TX + hang.x, top: hang.y, z: TZ + hang.z, len: hang.y - 2.25 };
     K.G.blob('soil', TX + hang.x, TZ + hang.z, 1.4, 3.8, { wobble: 0.3, y: 0.06 });
     const L = T.swing.len, P = (mat, g) => prep(g, paintColour(mat), null), pieces = [];
-    const Cy = (mat, r, h, x, y) => { const g = new THREE.CylinderGeometry(r, r, h, 5, 1, true); g.translate(x, y + h / 2, 0); return P(mat, g); };
+    const Cy = (mat, r, h, x, y) => { const g = new THREE.CylinderGeometry(r, r, h, 12, 1, true); g.translate(x, y + h / 2, 0); return P(mat, g); };
     const Bx = (mat, w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return P(mat, g); };
     for (const dx of [-0.85, 0.85]) {      // each rope up to the limb's underside where it is (the limb climbs), and down through the plank
       const t = THREE.MathUtils.clamp(0.94 + dx / (west.b.x - west.a.x), 0, 1), up = west.a.y + (west.b.y - west.a.y) * t - (west.r0 + (west.r1 - west.r0) * t) * 0.6 - hang.y;

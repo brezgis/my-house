@@ -6,7 +6,7 @@
 <title>Anna's House</title>
 <meta name="description" content="Walk into an imagined Arts-and-Crafts bungalow on a small floating island: a 1906 Greene & Greene house, furnished with books, pictures, a piano and robot butlers who bring you a drink.">
 <meta name="theme-color" content="#1e1610">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Anna's House">
 <meta property="og:description" content="An imagined Arts-and-Crafts bungalow on a floating island. The door is open, the kettle is on. Come in and look around.">
@@ -25,9 +25,14 @@
 </script>
 <!-- preload: tools/preload.py writes this list -->
 <link rel="modulepreload" href="../engine/src/builder.js">
+<link rel="modulepreload" href="../engine/src/curios.js">
 <link rel="modulepreload" href="../engine/src/engine/frame.js">
+<link rel="modulepreload" href="../engine/src/engine/frame_clock.js">
+<link rel="modulepreload" href="../engine/src/engine/marks.js">
 <link rel="modulepreload" href="../engine/src/engine/opening.js">
 <link rel="modulepreload" href="../engine/src/engine/picinfo.js">
+<link rel="modulepreload" href="../engine/src/engine/ready.js">
+<link rel="modulepreload" href="../engine/src/engine/sharpness.js">
 <link rel="modulepreload" href="../engine/src/engine/stage.js">
 <link rel="modulepreload" href="../engine/src/engine/store.js">
 <link rel="modulepreload" href="../engine/src/engine/warm.js">
@@ -44,6 +49,7 @@
 <link rel="modulepreload" href="../engine/vendor/three/three.module.min.js">
 <link rel="modulepreload" href="src/about.js">
 <link rel="modulepreload" href="src/canvas2d.js">
+<link rel="modulepreload" href="src/curios.js">
 <link rel="modulepreload" href="src/furnish.js">
 <link rel="modulepreload" href="src/garden.js">
 <link rel="modulepreload" href="src/garden/cellar.js">
@@ -55,25 +61,33 @@
 <link rel="modulepreload" href="src/perf.js">
 <link rel="modulepreload" href="src/sound.js">
 <link rel="modulepreload" href="../engine/src/engine/art.js">
+<link rel="modulepreload" href="../engine/src/engine/card.js">
+<link rel="modulepreload" href="../engine/src/engine/journey.js">
 <link rel="modulepreload" href="../engine/src/engine/load.js">
 <link rel="modulepreload" href="../engine/src/engine/shuffle.js">
+<link rel="modulepreload" href="../engine/src/fills.js">
 <link rel="modulepreload" href="../engine/src/flame.js">
 <link rel="modulepreload" href="../engine/src/grounds/cards.js">
 <link rel="modulepreload" href="../engine/src/grounds/flora.js">
 <link rel="modulepreload" href="../engine/src/grounds/paint.js">
 <link rel="modulepreload" href="../engine/src/grounds/tools.js">
 <link rel="modulepreload" href="../engine/src/halos.js">
+<link rel="modulepreload" href="../engine/src/hatch.js">
 <link rel="modulepreload" href="../engine/src/here.js">
 <link rel="modulepreload" href="../engine/src/kit.js">
 <link rel="modulepreload" href="../engine/src/kit/firewood.js">
+<link rel="modulepreload" href="../engine/src/kit/geom.js">
 <link rel="modulepreload" href="../engine/src/materials.js">
 <link rel="modulepreload" href="../engine/src/measure.js">
+<link rel="modulepreload" href="../engine/src/models.js">
+<link rel="modulepreload" href="../engine/src/open_air.js">
 <link rel="modulepreload" href="../engine/src/places.js">
+<link rel="modulepreload" href="../engine/src/shadow_filter.js">
 <link rel="modulepreload" href="../engine/src/sheets.js">
 <link rel="modulepreload" href="../engine/src/skylight_glass.js">
 <link rel="modulepreload" href="../engine/src/sound.js">
+<link rel="modulepreload" href="../engine/src/wind.js">
 <link rel="modulepreload" href="../engine/vendor/three/addons/geometries/RoundedBoxGeometry.js">
-<link rel="modulepreload" href="../engine/vendor/three/addons/loaders/GLTFLoader.js">
 <link rel="modulepreload" href="../engine/vendor/three/addons/objects/Sky.js">
 <link rel="modulepreload" href="src/catalogue/owned.js">
 <link rel="modulepreload" href="src/garden/airstop.js">
@@ -112,20 +126,30 @@
 <link rel="modulepreload" href="../engine/src/airship/bus.js">
 <link rel="modulepreload" href="../engine/src/airship/line.js">
 <link rel="modulepreload" href="../engine/src/airship/ride.js">
+<link rel="modulepreload" href="../engine/src/contact.js">
+<link rel="modulepreload" href="../engine/src/creatures/kit.js">
 <link rel="modulepreload" href="../engine/src/creatures/koi.js">
 <link rel="modulepreload" href="../engine/src/creatures/koi_pond.js">
 <link rel="modulepreload" href="../engine/src/creatures/koi_school.js">
+<link rel="modulepreload" href="../engine/src/creatures/snails.js">
+<link rel="modulepreload" href="../engine/src/engine/away.js">
 <link rel="modulepreload" href="../engine/src/grounds/ground.js">
+<link rel="modulepreload" href="../engine/src/grounds/plants.js">
 <link rel="modulepreload" href="../engine/src/guestbook.js">
 <link rel="modulepreload" href="../engine/src/kit/bath.js">
-<link rel="modulepreload" href="../engine/src/kit/geom.js">
+<link rel="modulepreload" href="../engine/src/kit/bedding.js">
+<link rel="modulepreload" href="../engine/src/kit/belongings.js">
+<link rel="modulepreload" href="../engine/src/kit/food.js">
+<link rel="modulepreload" href="../engine/src/kit/iron.js">
 <link rel="modulepreload" href="../engine/src/kit/light.js">
+<link rel="modulepreload" href="../engine/src/kit/linen.js">
 <link rel="modulepreload" href="../engine/src/kit/mats.js">
 <link rel="modulepreload" href="../engine/src/kit/plain_books.js">
 <link rel="modulepreload" href="../engine/src/kit/props.js">
 <link rel="modulepreload" href="../engine/src/kit/showroom.js">
 <link rel="modulepreload" href="../engine/src/kit/soft.js">
 <link rel="modulepreload" href="../engine/src/kit/wood.js">
+<link rel="modulepreload" href="../engine/vendor/three/addons/loaders/GLTFLoader.js">
 <link rel="modulepreload" href="src/garden/chapel_glass.js">
 <link rel="modulepreload" href="src/garden/chaplain_lines.js">
 <link rel="modulepreload" href="src/garden/hives.js">
@@ -137,14 +161,18 @@
 <link rel="modulepreload" href="src/photos.js">
 <link rel="modulepreload" href="src/staff/models.js">
 <link rel="modulepreload" href="../engine/src/kit/chairs.js">
+<link rel="modulepreload" href="../engine/src/kit/leaves.js">
 <link rel="modulepreload" href="../engine/src/robokit/face.js">
 <link rel="modulepreload" href="../engine/src/robokit/parts.js">
 <link rel="modulepreload" href="../engine/src/robokit/shell.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/dialogue/bubbles.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/dialogue/card.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/dialogue/company.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/dialogue/memory.js">
+<link rel="modulepreload" fetchpriority="low" href="../engine/src/dialogue/pace.js">
 <link rel="modulepreload" fetchpriority="low" href="../engine/src/engine/reticle.js">
 <link rel="modulepreload" fetchpriority="low" href="../engine/src/faculty/agent.js">
-<link rel="modulepreload" fetchpriority="low" href="../engine/src/faculty/talk.js">
 <link rel="modulepreload" fetchpriority="low" href="../engine/src/robokit/attend.js">
-<link rel="modulepreload" fetchpriority="low" href="../engine/src/robokit/bubbles.js">
 <link rel="modulepreload" fetchpriority="low" href="../engine/src/toys/chess_rules.js">
 <link rel="modulepreload" fetchpriority="low" href="../engine/src/ui.js">
 <link rel="modulepreload" fetchpriority="low" href="../engine/src/welcome.js">
@@ -193,7 +221,7 @@
 
 <!-- The threshold: shown while the house is put together. Plain HTML and CSS so it
      draws at once and keeps moving while the page is busy building. -->
-<div id="loading" role="status" aria-live="polite">
+<div id="loading" data-failed="The house did not open this time. Reload the page to try again." role="status" aria-live="polite">
   <div class="threshold">
     <svg class="lamp" viewBox="0 0 40 56" aria-hidden="true">
       <defs><clipPath id="glassClip"><path d="M10 23h20l-2 20H12Z"/></clipPath></defs>
@@ -204,7 +232,7 @@
     <p class="name">Anna's House</p>
     <svg class="rule" viewBox="0 0 240 12" aria-hidden="true">
       <path class="track" d="M2 9H96c5 0 5-5 10-5h28c5 0 5 5 10 5H238" pathLength="100"/>
-      <path id="ruleFill" class="fill" d="M2 9H96c5 0 5-5 10-5h28c5 0 5 5 10 5H238" pathLength="100"/>
+      <path class="fill" d="M2 9H96c5 0 5-5 10-5h28c5 0 5 5 10 5H238" pathLength="100"/>
     </svg>
     <div class="lines" aria-hidden="true">
       <span style="--i:0">Lighting the lamps in the hall.</span>
@@ -217,38 +245,8 @@
     <p id="loadCount" class="count">The house is being unpacked.</p>
   </div>
 </div>
-<script>
-// How far along the threshold is, from the first moment (ui.js, which used to fill the lantern, is the last thing to
-// arrive). Each part counts what has really been done: the page's own files (the preload list above), the building of the
-// rooms, the photographs of the first view, and the painting. main.js reports the last three with threshold.set(part, k, text).
-window.threshold = (function () {
-  var share = { files: 0.3, build: 0.25, photos: 0.2, paint: 0.25 }, done = { files: 0, build: 0, photos: 0, paint: 0 }, best = 0;
-  var glass = document.getElementById('glassFill'), rule = document.getElementById('ruleFill'), count = document.getElementById('loadCount');
-  function set(part, k, text) {
-    done[part] = Math.max(done[part], Math.min(1, k));
-    var p = 0; for (var q in share) p += share[q] * done[q];
-    best = Math.max(best, p);
-    glass.setAttribute('y', 43 - 20 * best); glass.setAttribute('height', 20 * best);
-    rule.style.strokeDashoffset = 100 - 100 * best;
-    if (text && count.textContent !== text) count.textContent = text;
-  }
-  var links = document.querySelectorAll('link[rel="modulepreload"]'), n = 0;
-  function came() { n++; set('files', n / links.length, done.build ? '' : 'The house is being unpacked, ' + n + ' of ' + links.length + ' boxes so far.'); }
-  for (var i = 0; i < links.length; i++) { links[i].addEventListener('load', came); links[i].addEventListener('error', came); }
-  // If the house cannot be built (no WebGL, a file that would not come), say so. An error on its own is not proof of
-  // that, so it is believed only when nothing has moved for six seconds afterwards and there is still no house.
-  function trouble() {
-    var at = best;
-    setTimeout(function () {
-      if (window.house || best > at) return;
-      document.getElementById('loading').classList.add('failed');
-      count.textContent = 'The house did not open this time. Reload the page to try again.';
-    }, 6000);
-  }
-  addEventListener('error', trouble, true); addEventListener('unhandledrejection', trouble);
-  return { set: set };
-})();
-</script>
+<!-- opening times: engine/tools/opening_times.py writes this --><script type="application/json" id="openingTimes">{"plain":{"bytes":39039498,"steps":[["start",1144],["furnish",68],["garden",251],["trees",254],["furnished",704],["life",216],["gardenSetup",243],["arrived",1255,1],["prepared",600,1],["near things",642,1],["sent",980],["drawn",385],["paced",256],["open",240]]},"arrival":{"bytes":39039498,"steps":[["start",1007],["furnish",64],["garden",215],["trees",238],["furnished",674],["life",213],["gardenSetup",285],["arrived",1435,1],["prepared",536,1],["lettering",554,1],["sent",1015],["drawn",703],["paced",197],["open",216]]}}</script>
+<script src="../engine/src/engine/bar.js"></script>
 
 <!-- The invitation -->
 <div id="welcome">

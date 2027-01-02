@@ -7,6 +7,7 @@ import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEE
 import { wx, wz } from 'shared/builder.js';
 import { F1, F2 } from '../house.js';
 import { OAK } from 'shared/kit/mats.js';
+import { laid } from 'shared/kit/linen.js';
 import { props, DRAWN } from './trinkets.js';
 import { tools } from './kitchen.js';
 import { PLACE as JIG } from '../jigsaw_shapes.js';
@@ -112,7 +113,7 @@ export default function (kit) {
   t.box('fir', -3.6, 3.6, -1.75, 1.75, 2.32, 2.5, G);
   for (const x of [-2.6, 2.6]) { t.box('fir', x - 0.14, x + 0.14, -1.1, 1.1, 0.25, 2.32, G); t.box('fir', x - 0.2, x + 0.2, -1.4, 1.4, 0, 0.25, G); }
   t.box('fir', -2.46, 2.46, -0.1, 0.1, 0.9, 1.25, G); t.block(-3.6, 3.6, -1.75, 1.75, 0, 2.5);
-  t.soft(OAT, -2.9, 2.9, -0.55, 0.55, 2.5, 2.52, 0.01);                                 // linen runner
+  kit.put(t, OAT, laid(5.8, 1.1, { lift: 0.006, nu: 24 }), { at: [0, 0, 2.497] });                                 // linen runner
   candle(t, -0.9, 0, 2.52, 0.75); candle(t, 0, 0.05, 2.52, 0.9); candle(t, 0.9, -0.03, 2.52, 0.7);
   // One matching set: oak ladder-backs with cognac leather seats (seat 18.6 in against the 30 in
   // table), carvers with arms at the two ends.
@@ -155,6 +156,7 @@ export default function (kit) {
     hf.cyl(c, x, y, z0, z0 + 0.03, 0.055, 0.06, 14); hf.cyl('c#f4efe4/0.7', x, y, z0 + 0.03, z0 + 0.045, 0.05, 0.05, 14); hf.cyl(c, x, y, z0 + 0.045, z0 + 0.075, 0.06, 0.05, 14);
   }
   P.plate(hf, -1.05, 1.05, cz, 0.42, 'c#ebe6dc/0.2'); model('strawberry_chocolate_cake', hf, -1.05, 1.05, cz + 0.055, 0, { scale: 0.85 });
+  model('cheese_horse', hf, -0.36, 1.42, cz, 0, { turn: 0.5 });                           // also cheese, in its way: curios.js
   P.pitcher(hf, 0.15, 1.02, cz, 'glass', 'c#e8d27a/0.2');                              // lemonade
   for (const [x, y] of [[0.65, 0.92], [0.9, 1.15], [1.15, 0.92], [1.4, 1.15]]) P.glass(hf, x, y, cz);
   for (let i = 0; i < 4; i++) P.plate(hf, 2.0, 1.02, cz + i * 0.035, 0.3, 'c#ebe6dc/0.2', { rim: 'c#6a8a7a/0.3' });
@@ -166,7 +168,8 @@ export default function (kit) {
   // blue-and-white transferware, pressed depression glass, and one souvenir plate ----
   const rail = (f, list) => list.forEach(([x, key]) => decoPlate(f, x, 0.04, 5.15, 0.42, key, { stand: true }));
   rail(fr(27.8, 0, F1, 3), [[-5.75, 'harvest'], [-6.7, 'transferScene'], [-7.65, 'depPink'], [-8.6, 'cornflower'], [-12.6, 'daisy'], [-13.6, 'transferFloral'], [-14.6, 'avocado'], [-15.5, 'depGreen']]);   // hall wall (local x runs -Y)
-  rail(fr(42.83, 0, F1, 1), [[1.4, 'cornflower'], [2.4, 'reginald'], [3.4, 'transferScene'], [15.8, 'avocado']]);   // north wall (local x runs +Y)
+  rail(fr(42.83, 0, F1, 1), [[1.4, 'cornflower'], [2.4, 'reginald'], [15.8, 'avocado']]);
+  model('flora_danica_plate', fr(42.83, 0, F1, 1), 3.4, 0.2, 5.15, 0);      // one of them is a museum's: curios.js   // north wall (local x runs +Y)
   rail(fr(0, 0.5, F1, 0), [[28.6, 'transferFloral'], [31.9, 'harvest']]);                     // street wall (local x runs +X)
   rail(fr(0, 16.3, F1, 2), [[-36.3, 'depPink'], [-40.9, 'daisy']]);                            // over the sideboard (local x runs -X)
   // ---- Pictures above the rail ----

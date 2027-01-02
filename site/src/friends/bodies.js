@@ -277,7 +277,7 @@ export function buildGuest(key) {
   const body = mesh(merge(parts)); bob.add(body, fc.mesh); if (panel) bob.add(panel);
   const ring = new THREE.Mesh(ringGeo ?? Tf(new THREE.TorusGeometry(R * 0.5, 0.032, 8, 30), { r: [Math.PI / 2, 0, 0] }), new THREE.MeshBasicMaterial({ color: S.ring, toneMapped: false, transparent: true, opacity: 0.85 }));
   ring.position.y = ringY; bob.add(ring);
-  const glove = () => paint(Tf(sph(handSize, 10, 7), { s: [1, 0.85, 1.15] }), handCol);
+  const glove = () => paint(Tf(sph(handSize, 20, 14), { s: [1, 0.85, 1.15] }), handCol);
   const hands = [[handL, toolL], [handR, toolR]].map(([p, tool]) => {
     const h = new THREE.Group(); h.position.set(...p); h.userData.rest = p;
     h.add(mesh(tool.length ? merge([glove(), ...tool]) : glove())); bob.add(h); return h;

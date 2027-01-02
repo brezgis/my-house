@@ -1,5 +1,6 @@
 {
   "worlds": {
     "house": "site"
-  }
+  },
+  "library": "site/src/library.js"
 }

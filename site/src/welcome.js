@@ -25,7 +25,7 @@ const NOTE = [
 ];
 
 export function setupWelcome(ctx) {
-  dissolve(ctx, { until: Promise.all([ctx.inside, ctx.finished]) });
+  dissolve(ctx);
   card(ctx);
 }
 

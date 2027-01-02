@@ -111,15 +111,7 @@ export default function (kit) {
   P.pothos(et, 0.15, 0.6, ETall, { dir: 1.57, spread: 2.6, trail: 2.2, size: 0.9 });
   // robe and a spare towel on brass hooks east of the door
   const rb = fr(25.45, Y0, F2, 0); rb.cyl(BRASS, 0, 0.05, 5.95, 6.13, 0.05, 0.05, 10); P.rod(rb, BRASS, [0, 0, 6.04], [0, 0.34, 6.1], 0.03, 8);
-  kit.coatOnPeg(rb, 0, 0.3, 5.95, 'wool#d8d0bd', 'coat', { squash: 1.05 });
-  { // what makes it a robe: a rolled shawl collar, a tied belt with its ends hanging, the front edge
-    const RB = 'wool#c9bfa8', y = 0.56;
-    for (const s of [-1, 1]) P.rod(rb, RB, [s * 0.2, y - 0.06, 5.72], [s * 0.03, y, 4.22], 0.065, 8);
-    P.rod(rb, RB, [-0.6, y - 0.05, 4.15], [0.6, y - 0.05, 4.15], 0.06, 8);
-    rb.cyl(RB, 0.08, y, 4.07, 4.23, 0.09, 0.09, 10);
-    P.rod(rb, RB, [0.1, y, 4.1], [0.2, y, 3.35], 0.04, 6); P.rod(rb, RB, [0.06, y, 4.1], [-0.02, y, 3.5], 0.04, 6);
-    P.rod(rb, 'wool#b3a88f', [0.03, y - 0.03, 4.05], [0.06, y - 0.05, 2.75], 0.014, 5);
-  }         // the robe: the kit's lofted coat, not puffed out
+  kit.coatOnPeg(rb, 0, 0.3, 5.95, 'wool#d8d0bd', 'robe', { squash: 1 });
   const hk = fr(26.8, Y0, F2, 0); hk.cyl(BRASS, 0, 0.06, 5.25, 5.37, 0.035, 0.035, 8); P.rod(hk, BRASS, [0, 0, 5.3], [0, 0.27, 5.38], 0.025, 6);
   P.hungTowel(fr(26.8, Y0 + 0.27, F2, 0), -0.3, 0.3, 0, 5.38, TERRY2, 1.6);
 
@@ -140,7 +132,7 @@ export default function (kit) {
   const ph = fr(X0, 23.55, F2, 3); P.rod(ph, BRASS, [0, 0.0, 2.3], [0, 0.3, 2.3], 0.025, 6); P.rod(ph, BRASS, [-0.25, 0.3, 2.3], [0.25, 0.3, 2.3], 0.02, 6);   P.rod(ph, 'c#f2efe8/0.9', [-0.22, 0.3, 2.3], [0.22, 0.3, 2.3], 0.18, 14);
   // the bath mat, in front of the tub
   const mt = fr(23.4, 25.6, F2 + 0.02);
-  mt.soft('wool#efe8d8', -1.4, 1.4, -0.85, 0.85, 0, 0.07, 0.04); for (let x = -1.3; x < 1.2; x += 0.26) mt.box('wool#cfcbc4', x, x + 0.1, -0.86, -0.82, 0.02, 0.06);
+  kit.bathMat(mt, 0, 0, 2.8, 1.7, 'wool#efe8d8');
   // a snake plant in the gap at the tub's foot, and slippers kicked off by the mat
   P.snake(fr(26.92, 28.95, F2 + 0.02), 0, 0, 0, { size: 0.78, pot: 'c#cfcbc4/0.4' });
   P.slippers(fr(25.17, 25.7, F2 + 0.02, 2), 0, 0, 0, 'wool#d8d0bd');

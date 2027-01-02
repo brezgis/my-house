@@ -16,7 +16,7 @@ bounding box in feet (x by y-height by z), as loaded at scale 1.
 | trowel_01 | Garden trowel; on a raised-bed edge | 0.33 x 0.34 x 1.14 | 5,242 | CC0 | https://polyhaven.com/a/trowel_01 |
 | garden_gloves_01 | Teal and grey garden gloves; on a raised-bed edge | 0.74 x 0.25 x 0.98 | 6,822 | CC0 | https://polyhaven.com/a/garden_gloves_01 |
 | seeding_tray_01 | Seed tray with seedlings; glasshouse potting bench | 0.72 x 0.20 x 0.72 | 8,334 | CC0 | https://polyhaven.com/a/seeding_tray_01 |
-| football | Worn leather football; on the north lawn by the play set | 1.67 x 0.73 x 0.73 | 4,296 | CC0 | https://polyhaven.com/a/football |
+| football | Worn leather football; on the north lawn by the play set | 0.73 x 0.73 x 0.73 | 1,920 | CC0 | https://polyhaven.com/a/football |
 | planter_box_02 | Long rustic wooden trough; glasshouse bench, herbs in it | 4.11 x 1.49 x 1.53 | 10,944 | CC0 | https://polyhaven.com/a/planter_box_02 |
 | shrub_03 | Sparse wild shrub sprigs, alpha leaves (fetched, not placed) | 4.48 x 1.32 x 0.50 | 8,287 | CC0 | https://polyhaven.com/a/shrub_03 |
 | weed_plant_02 | Weed/wild plant clumps, alpha leaves (fetched, not placed) | 6.97 x 0.25 x 0.95 | 11,116 | CC0 | https://polyhaven.com/a/weed_plant_02 |

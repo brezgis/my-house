@@ -48,7 +48,7 @@ export class Roomba extends Agent {
   hold(s) { this.heldUntil = this.H.now + s; }
   patted() {
     const H = this.H;
-    this.bubble.say(PATS[this.pats++ % PATS.length], 3, H.now);
+    this.bubble.say(PATS[this.pats++ % PATS.length], 3, H.now, undefined, 'idle');
     H.chirp([84, 88], 0.035, this);
   }
 
@@ -137,7 +137,7 @@ export class Roomba extends Agent {
     this.mode = 'treat'; this.aside.on = 0;
     try {
       // he notices: a beat, a chirp, a turn toward them
-      this.bubble.say(NOTICE[this.treats % NOTICE.length], 2.2, H.now); H.chirp([88, 93], 0.04, this);
+      this.bubble.say(NOTICE[this.treats % NOTICE.length], 2.2, H.now, undefined, 'idle'); H.chirp([88, 93], 0.04, this);
       for (let t = 0; t < 0.7; t += H.dt) { m.v = 0; m.faceTo(C.x, C.z, H.dt * 3); yield; }
       // and hurries over (as fast as a vacuum hurries)
       let tries = 3, ok = this.goRound(C.x, C.z);

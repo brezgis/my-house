@@ -22,6 +22,8 @@
 // the floor and walls (one mesh lining the room, its shader following the sun back to the glass).
 // The room counts as indoors for the house's light (lighting.js) and for the eye (main.js).
 
+import { prepareSteps } from 'shared/engine/ready.js';
+import { paintAway } from 'shared/engine/away.js';
 import * as THREE from 'three';
 import { PAINT } from 'shared/grounds/tools.js';
 import { wind } from 'shared/grounds/cards.js';
@@ -61,6 +63,8 @@ const GLASS = [
   { id: 'murmuration', c: [CX, ROUND.y, OZ1 - 0.15], n: [0, 0, 1], u: [-1, 0, 0], w: ROUND.r * 2, h: ROUND.r * 2, round: true },
   { id: 'ingression', c: [CX, FL + 2.0 + 5, OZ0 + 0.15], n: [0, 0, -1], u: [1, 0, 0], w: 5.0, h: 10.0, gable: true },
 ];
+// (each begun as soon as this file is read, by a worker, while the page builds the house)
+const away = Object.fromEntries(GLASS.filter(w => w.id !== 'life').map(({ id }) => [id, paintAway(new URL('./chapel_glass.js', import.meta.url), ['WINDOWS', id, 2], [], { w: WINDOWS[id][0], h: WINDOWS[id][1] })]));
 
 // ---- the building, laid out with the garden's kit ------------------------------------------------------
 export function buildChapel(K, items) {
@@ -313,7 +317,7 @@ void main() {
   // from outside: by day the picture dull but there (the daylight on it, about a fifth of what it is
   // from inside), the sky's sheen in it, more at a slant, and a glint where the sun is reflected;
   // after dark, the candles' glow from within
-  float fr = pow(1.0 - abs(side), 4.0);
+  float fr = pow(max(1.0 - abs(side), 0.0), 4.0);
   float glint = pow(max(dot(reflect(-uSunDir, uN), V), 0.0), 90.0);
   vec3 dark = t * (uOut + uGlow) + uSky * (0.03 + 0.18 * fr) + uSunCol * glint * 0.5;
   gl_FragColor = vec4(side < 0.0 ? lit : dark, 1.0);
@@ -463,16 +467,15 @@ void main() {
     liner.visible = uPool.value > 0.01 && readyAt >= 0;
   };
 
-  // ---- drawing the glass a little at a time, the first time anyone comes near
+  // ---- drawing the glass
   const centre = new T3.Vector3(CX, 6, CZ);
-  let job = null, started = false, life = null, lastStep = 0, seenAt = -1;
+  let life = null, lastStep = 0, seenAt = -1;
   const fonts = Promise.all([`20px ${FONT}`, `italic 20px ${FONT}`].map(f => document.fonts?.load?.(f) ?? Promise.resolve())).catch(() => {});
-  const begin = () => { started = true; fonts.then(() => { job = run(); }); };
   function* run() {
     for (const j of jobs) {
       if (j.id === 'life') { life = makeLife(j.g, j.c.width, j.c.height); j.tex.needsUpdate = true; yield; continue; }
-      const it = WINDOWS[j.id][2](j.g);
-      while (!it.next().done) yield;
+      const pic = yield away[j.id];
+      if (pic) { j.g.drawImage(pic, 0, 0); pic.close(); } else { const it = WINDOWS[j.id][2](j.g); while (!it.next().done) yield; }
       j.tex.needsUpdate = true; yield;
     }
     // the atlas for the light on the floor
@@ -488,13 +491,11 @@ void main() {
     });
     atlasTex.needsUpdate = true; readyAt = 1; lastHour = null;
   }
-  if (Q.has('chapelnow')) { started = true; Promise.resolve(fonts).then(() => { const it = run(); while (!it.next().done); }); }
+  prepareSteps(run, fonts);      // (the glass is drawn behind the loading screen)
   // the Life window steps about once a second, only while it is being drawn on screen
   if (panes.life) panes.life.mesh.onBeforeRender = () => { seenAt = performance.now(); };
 
   animated.push((t) => {
-    if (!started && camera.position.distanceToSquared(centre) < 170 * 170) begin();
-    if (job) { const t0 = performance.now(); while (performance.now() - t0 < 6) { if (job.next().done) { job = null; break; } } }
     if (day.hour !== lastHour) { lastHour = day.hour; setHour(); }
     // the candles: the glass glows outward after dark when they are lit
     let lit = 0; for (const c of candles) if (c.lit) lit++;

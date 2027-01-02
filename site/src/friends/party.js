@@ -3,7 +3,7 @@
 //
 // Each guest is a body (bodies.js) moved by the staff's own path-follower (staff/nav.js
 // Mover, on the staff's walkable plan when the staff are in, or one of our own), a
-// speech bubble (shared/robokit/bubbles.js) and a small state machine, stepped every frame
+// speech bubble (shared/dialogue/bubbles.js) and a small state machine, stepped every frame
 // without allocating:
 //
 //   coming -> porch (glides up to the front door, knocks, opens it, comes in)
@@ -26,7 +26,7 @@
 // whoever is speaking.
 
 import { Mover, makeNav } from '../staff/nav.js';
-import { makeBubbles } from 'shared/robokit/bubbles.js';
+import { makeBubbles } from 'shared/dialogue/bubbles.js';
 import { buildGuest, useThreeBodies, costOf, handPose } from './bodies.js';
 import { attendVisitor, engageVisitor } from 'shared/robokit/attend.js';
 import { makeFaceLife, talkMouth } from 'shared/robokit/face.js';
@@ -92,7 +92,7 @@ export function makeParty(ctx, ui) {
   let nav = staff()?.nav ?? null, ownNav = false, navSig = '', navTimer = 0;
   const group = new THREE.Group(); group.name = 'friends'; group.userData.staff = true; scene.add(group);
   if (!nav) { nav = makeNav(ctx); ownNav = true; nav.rebuild(group); }
-  const bubbles = staff()?.H?.bubbles ?? makeBubbles(THREE, camera, headless);
+  const bubbles = staff()?.H?.bubbles ?? makeBubbles(THREE, camera, headless, { colliders: ctx.colliders });
   const brain = makeBrain({ rnd: ctx.friendsRnd ?? Math.random });
   const rnd = ctx.friendsRnd ?? Math.random;
   const note = t => { if (!headless) window.houseUI?.toast?.(t); P.notes.push(t); };
@@ -266,18 +266,17 @@ export function makeParty(ctx, ui) {
     if (!text) return 0;
     g.talkSet = /^\*/.test(text) ? TALK_SETS[4] : talkSetFor(text); g.gestI = -1; g.gestNext = 0;
     const dur = Math.max(secs ?? 0, Math.min(15, 2.6 + text.length * 0.075));      // as bubbles.js: long enough to read
-    // one speaker at a time: anybody else nearby who is still showing a line lets it go as this one starts
-    for (const o of P.guests) if (o !== g && o.state !== 'away' && o.bubble.talking(P.now) && Math.hypot(o.m.x - g.m.x, o.m.z - g.m.z) < 26) o.bubble.until = Math.min(o.bubble.until, P.now + 0.4);
+    const kind = P.chatWith === g ? 'answer' : toGuest ? 'say' : 'chat';      // (one speaker at a time, and who comes first: shared/dialogue/bubbles.js)
     const parts = pieces(text), tok = g.sayTok = (g.sayTok ?? 0) + 1;
     if (parts) {
       let t = 0;
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i], hold = Math.min(7, 1.6 + part.length * 0.06), last = i === parts.length - 1;
-        if (i === 0) g.bubble.say(part, last ? dur - t : hold + 0.3, P.now);
-        else { const at = t; later(at, () => { if (g.sayTok === tok && g.state !== 'away') g.bubble.say(part, last ? Math.max(2.5, dur - at) : hold + 0.3, P.now); }); }
+        if (i === 0) g.bubble.say(part, last ? dur - t : hold + 0.3, P.now, undefined, kind);
+        else { const at = t; later(at, () => { if (g.sayTok === tok && g.state !== 'away' && g.bubble.text === parts[i - 1]) g.bubble.say(part, last ? Math.max(2.5, dur - at) : hold + 0.3, P.now, undefined, kind); }); }      // (not the second half of something whose first half was never heard)
         t += hold;
       }
-    } else g.bubble.say(text, dur, P.now);
+    } else g.bubble.say(text, dur, P.now, undefined, kind);
     P.lastLine = g.lastLine = P.now;
     g.expr = expr ?? (/!/.test(text) ? 'happy' : /\?$/.test(text) ? 'surprised' : 'neutral'); g.exprUntil = P.now + Math.min(6, 1.5 + text.length * 0.05);
     P.events.lines++;

@@ -24,7 +24,10 @@ export function makeOutdoor(ctx) {
   const cx = c => X0 + ((c % NX) + 0.5) * CELL, cz = c => Z0 + (Math.floor(c / NX) + 0.5) * CELL;
   const inEll = (x, z, e, pad = 0) => ((x - e.x) / (e.rx + pad)) ** 2 + ((z - e.z) / (e.rz + pad)) ** 2 < 1;
 
-  function rebuild() {
+  // the ground itself, which never changes: worked out once
+  let land = null;
+  function lie() {
+    const walk = new Uint8Array(N);
     for (let c = 0; c < N; c++) {
       const x = cx(c), z = cz(c);
       let ok = Math.hypot(x - ISLAND.x, z - ISLAND.z) < islandEdge(Math.atan2(z - ISLAND.z, x - ISLAND.x)) * 0.965 - 8;      // well inside the invisible barrier, which follows the island's outline (as a circle of the widest radius, a third of these cells were in the air)
@@ -34,6 +37,10 @@ export function makeOutdoor(ctx) {
       if (ok && BEDS.some(b => inEll(x, z, b))) ok = false;
       walk[c] = ok ? 1 : 0;
     }
+    return walk;
+  }
+  function rebuild() {
+    walk.set(land ??= lie());
     for (const b of ctx.colliders) {
       if (b.off || b.staff || b.y0 > 2.5 || b.y1 < 0.4 || b.y0 > 9) continue;
       const i0 = Math.max(0, Math.floor((b.x0 - X0) / CELL)), i1 = Math.min(NX - 1, Math.floor((b.x1 - X0) / CELL));

@@ -20,7 +20,7 @@ export function makeSparks(THREE, N = 300) {
     vertexShader: `attribute float aSize; attribute vec3 color; varying vec3 vC; uniform float uScale;
       void main() { vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / max(0.5, -mv.z); }`,
     fragmentShader: `varying vec3 vC; void main() { vec2 p = gl_PointCoord - 0.5; float d = length(p); if (d > 0.5) discard;
-      float a = smoothstep(0.5, 0.0, d); float star = max(0.0, 1.0 - 14.0 * abs(p.x * p.y)) * a;      // a soft dot with a little four-pointed glint
+      float a = (1.0 - smoothstep(0.0, 0.5, d)); float star = max(0.0, 1.0 - 14.0 * abs(p.x * p.y)) * a;      // a soft dot with a little four-pointed glint
       gl_FragColor = vec4(vC * (a * a + star * 0.6), 1.0); }`,
   });
   const points = new THREE.Points(geo, mat); points.frustumCulled = false; points.visible = false; points.name = 'sparks'; points.userData.cat = 'steam';

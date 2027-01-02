@@ -30,9 +30,9 @@ export default function (kit) {
   kit.openBook(tt, -0.2, 0.1, 2.5, { cover: 'c#6b2a25/0.7', turn: 0.05 });                          // an atlas open in the middle
   kit.openBook(tt, 1.35, -0.55, 2.5, { cover: 'c#26364f/0.7', turn: -0.25 });
   { const mg = tt.sub(1.2, -0.5, 2.565); P.torus(mg, BRASS, 0, 0, 0.02, 0.15, 0.018); P.lathe(mg, 'glass', 0, 0, 0.012, [[0, 0], [0.145, 0], [0.145, 0.016], [0, 0.016]], 20); P.rbox(mg, 'c#2a2520/0.4', 0.3, -0.1, 0.02, 0.32, 0.06, 0.04, 0.02, { yaw: -0.32 }); }   // a magnifier lying on the page (the scanned one stood on its rim)
-  // a Greek kylix under study on a folded cloth, a winged stereoscope, tea going cold
+  // a pocket sundial under study on a folded cloth, tea going cold
   P.rbox(tt, 'linen#d8ccb0', 1.75, 0.65, 2.53, 1.0, 0.8, 0.05, 0.02);
-  model('si_kylix_greek_cup', tt, 1.75, 0.65, 2.56, 0, { turn: 0.4 });
+  model('nuremberg_sundial', tt, 1.75, 0.65, 2.58, 2, { turn: 0.35 });
   P.cupSaucer(tt, -1.55, 0.95, 2.5); bookStack(tt, -2.1, 0.45, 2.5, 3);
   P.book(tt, 0.65, 1.05, 2.5, 0.55, 0.75, 0.06, 'c#2a2623/0.6'); tt.cyl('c#b08d4a/0.3/1', 0.95, 1.0, 2.565, 2.59, 0.012);   // notebook and pen
   kit.diningChair(tt, 0.8, -2.0, { wood: OAK, back: 'spindle', seat: 'leather#5a3a28' }); kit.diningChair(tt, -0.8, 2.0, { wood: OAK, back: 'spindle', seat: 'leather#5a3a28', dq: 2 });
@@ -46,7 +46,7 @@ export default function (kit) {
   throwBlanket(ca, 0.95, 1.5, 0.5, 2.8, 2.12, 'wool#c9c0ac', { over: 'arm' }); throwBlanket(cb, -1.5, -0.95, 0.5, 2.8, 2.12, 'wool#96492f', { over: 'arm' });
   P.basket(fr(9.0, 23.5, F2), 0, 0, 0, 0.55, 0.85, 'wicker'); B.block(8.45, 9.55, 22.95, 24.05, F2, F2 + 1.6);   // throws within reach
   P.folded(fr(9.0, 23.5, F2), 0, 0, 0.42, 0.85, 0.75, ['wool#96492f', 'wool#c9c0ac', 'wool#2f4a3a']);
-  // A glass-topped case of fossils under the window, behind the chess table
+  // A glass-topped case of shells under the window, behind the chess table
   const vc = fr(6.9, 29.25, F2, 2);
   for (const x of [-1.15, 1.03]) for (const y of [0.1, 0.98]) vc.box(OAK, x, x + 0.12, y, y + 0.12, 0, 1.75, G);
   vc.box(OAK, -1.2, 1.2, 0.05, 1.15, 1.6, 1.75, G); vc.box(OAK, -1.2, 1.2, 0.05, 1.15, 0.35, 0.42, G);
@@ -54,14 +54,14 @@ export default function (kit) {
   for (const [x0, x1, y0, y1] of [[-1.2, 1.2, 0.05, 0.11], [-1.2, 1.2, 1.09, 1.15], [-1.2, -1.14, 0.11, 1.09], [1.14, 1.2, 0.11, 1.09]]) vc.box(OAK, x0, x1, y0, y1, 1.75, 2.12);
   vc.box('glass', -1.14, 1.14, 0.11, 1.09, 2.06, 2.1);
   vc.block(-1.2, 1.2, 0.05, 1.15, 0, 2.12);
-  model('si_trilobite', vc, -0.6, 0.6, 1.8, 0, { scale: 0.9, turn: 0.3 }); model('si_ammonite_exiteloceras', vc, 0.15, 0.6, 1.8, 0, { scale: 0.55 });
-  model('si_megalodon_tooth', vc, 0.75, 0.55, 1.8, 0, { scale: 0.55, turn: -0.4 }); 
+  model('venus_comb', vc, -0.72, 0.62, 1.8, 0, { turn: 0.35 }); model('carrier_shell', vc, -0.28, 0.78, 1.8, 0, { turn: -0.3 });
+  model('agate_ammonite', vc, 0.14, 0.46, 1.8, 0, { turn: 0.15 }); model('slit_shell', vc, 0.72, 0.64, 1.8, 0, { turn: 0.5 });
   P.bowl(vc, 0, 0.2, 2.12, 0.2, 'c#8a6a4a/0.5'); 
 
   // ---- Curiosities on plinths ----
-  const mp = fr(1.5, 28.3, F2, 3);                                                       // the kneeling winged monster, SW corner
-  mp.box('c#3a332c/0.6', -0.8, 0.8, -0.75, 0.75, 0, 0.96); mp.box('c#3a332c/0.6', -0.85, 0.85, -0.8, 0.8, 0.96, 1.02); mp.block(-0.8, 0.8, -0.8, 0.8, 0, 4);   // narrower, clear of the armchair
-  model('si_kneeling_winged_monster', mp, 0, 0, 1.02, 0, { turn: -0.55, scale: 0.82 });
+  const mp = fr(1.5, 28.3, F2, 3);                                                       // a hussar with a clock in his chest, SW corner
+  mp.box('c#3a332c/0.6', -0.8, 0.8, -0.75, 0.75, 0, 1.56); mp.box('c#3a332c/0.6', -0.85, 0.85, -0.8, 0.8, 1.56, 1.62); mp.block(-0.8, 0.8, -0.8, 0.8, 0, 4);   // narrower, clear of the armchair
+  model('hussar_clock', mp, 0, 0, 1.62, 0, { turn: -0.35 });
   picture(fr(0.5, 28.3, F2, 3), 'hammershoi_music_room', 0, 5.45, 1.5, 1.78, { frame: BLACK, border: 0.08, mat: 0.16 });
   const bp = fr(12.0, 28.4, F2);                                                         // a marble bust on a fluted column
   P.lathe(bp, MARBLE, 0, 0, 0, [[0, 0], [0.48, 0], [0.48, 0.18], [0.38, 0.24], [0.33, 0.3], [0.3, 3.0], [0.36, 3.08], [0.44, 3.14], [0.44, 3.28], [0, 3.28]], 24);

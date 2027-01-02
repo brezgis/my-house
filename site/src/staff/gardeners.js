@@ -39,6 +39,7 @@
 // in the barrow), or to the compost first for a load to dig in, parked off the path beside the work; full,
 // it goes to the compost bays and is tipped there; then back to its place beside the bays.
 
+import { handover, apart } from 'shared/dialogue/company.js';
 import { Robot } from './robots.js';
 import { weighted } from 'shared/faculty/agent.js';
 import { shuffle } from 'shared/engine/shuffle.js';
@@ -320,11 +321,14 @@ export class Gardener extends Robot {
   // long lines get the time they need to be read
   say(text, o = {}) {
     const H = this.H, v = H.visitor, t = super.say(text, { ...o, secs: o.secs ?? Math.min(10, 2.6 + text.length * 0.047) });
-    // the little chirp: Robot.say asks the house plan whether she is in earshot, which fails outdoors (see the constructor)
-    if (!H.near(this, 20) && v.present && Math.hypot(v.x - this.x, v.z - this.z) < 20 && this.nav.see(0, v.x, v.z, this.x, this.z)) H.chirp(this.spec.chirp, 0.05, this);
     return t;
   }
-  label() { return this.H.talk.robot === this && !(this.carrying && this.forGuest) ? 'next line (or 1–4)' : super.label(); }
+  began() {
+    super.began(); const H = this.H, v = H.visitor;
+    // the little chirp: Robot's asks the house plan whether she is in earshot, which fails outdoors (see the constructor)
+    if (!H.near(this, 20) && v.present && Math.hypot(v.x - this.x, v.z - this.z) < 20 && this.nav.see(0, v.x, v.z, this.x, this.z)) H.chirp(this.spec.chirp, 0.05, this);
+  }
+  label() { return this.H.talk.robot === this && !(this.carrying && this.forGuest) ? '' : super.label(); }
   // A place to stand near (x, z): not on top of her, and (open) with room around it, so never in the middle of
   // a path between two borders. Better to talk across the flowers than to stand in her way.
   nearSpot(x, z, r = 10, open = 0) {
@@ -364,7 +368,8 @@ export class Gardener extends Robot {
   }
   wantsToGreet() {
     const H = this.H, v = H.visitor;
-    if (!this.inDomain() || H.host || H.talk.robot || H.now - v.outSince < 4 || H.now - this.greetedAt < 300 || H.now - H.lastHostEnd < 45) return false;
+    if (!this.inDomain() || H.host || H.talk.robot || H.now - v.outSince < 4 || H.now - H.lastHostEnd < 45) return false;
+    const M = H.dialogue.memory; if (M.greeted(this.key) < 600 || M.greeted('at.garden') < 180) return false;      // (a hello already, from this one or out here)
     if (H.now - this.greetTried < 25 || H.now - (H.mem.gLastGreet ?? -1e9) < 90) return false;      // one welcome at a time
     const d = this.visitorDist(); if (d > 45 || !this.seeGuest()) return false;
     // the readier greeter goes, unless the other is clearly nearer; one who has already said hello does not count
@@ -451,7 +456,7 @@ export class Gardener extends Robot {
     if (!this.inHerView() && this.visitorDist() < 14) { H.chirp(this.spec.chirp, 0.06, this); yield* this.wait(6, () => { this.m.faceTo(v.x, v.z, H.dt); return this.inHerView() || this.visitorDist() > 14; }); }
     if (this.visitorDist() > 14) return giveUp();
     if (this.visitorDist() < 4.6) { const s = this.standSpot(); if (s) yield* this.go(0, s.x, s.z, { tries: 1 }); }       // she came right up: a step back first
-    this.greetedAt = H.now; mem.gLastGreet = H.now; mem.gHello = v.outSince; H.events.greets++;
+    H.dialogue.met(this, 'garden'); this.greetedAt = H.now; mem.gLastGreet = H.now; mem.gHello = v.outSince; H.events.greets++;
     if (H.events.asks === asks) {                         // unless she spoke first on the way over
       if (!mem.met.has(this.key)) yield* this.introduce();
       else this.line('greet', { expr: 'happy' });
@@ -494,8 +499,8 @@ export class Gardener extends Robot {
     const reply = (pool, opts) => () => { this.line(pool, opts); return null; };
     if (H.day.light < 0.35 && !mem.asked.has('gdark')) out.push({ text: "It's dark out here.", act: () => { mem.asked.add('gdark'); this.line(H.ctx.flashlight ? 'lantern' : 'dark', { expr: 'wink' }); return this.followUps(null, null); } });
     else { const lead = this.leadTopic(); if (lead) out.push(this.topicOpt(lead, null)); }
-    // and always one thing about the gardener itself (Anna: "1 line of personal dialogue in the menu ... 1 option that
-    // cycles through others"): the next of its own subjects and what follows from them, turning over each time it is asked
+    // and always one thing about the gardener itself, one line in the card that
+    // goes through the rest in turn: the next of its own subjects and what follows from them, turning over each time it is asked
     { const mine = GARDEN_TALK.filter(n => n.cat === 'us' && n.own).flatMap(n => [n, ...(n.then ?? [])]), shown = out[0]?.text;
       const left = mine.filter(n => this.voice(n.ask, n.id + '.ask') !== shown), k = this.aboutMe ?? 0, n = left.find(q => !this.asked(q)) ?? left[k % Math.max(1, left.length)];
       if (n) out.push({ text: this.voice(n.ask, n.id + '.ask'), act: () => { this.aboutMe = k + 1; this.answer(n, null); return this.dialogue(); } }); }
@@ -631,20 +636,17 @@ export class Gardener extends Robot {
   // Bring it to her. On the terrace or a porch (not our ground) come to its edge and hold it out (she can take it from there); if she has
   // gone indoors, wait a minute where we stand, then let it go.
   *deliver() {
-    const H = this.H, v = H.visitor, t0 = H.now;
-    let arrived = 0, nextWait = H.now + 60, away = 0, replan = 0, edge = false;
+    const H = this.H, v = H.visitor;
+    let replan = 0, edge = false; const E = handover();      // (when it is held out, when that is said again, and when it is over: shared/dialogue/company.js)
     while (this.carrying) {
-      if (!this.inDomain()) {
-        away += H.dt; this.m.stop();
-        if (away > (v.present ? 60 : 20)) { if (v.present) this.line('selfDrink', { extra: { drink: this.carrying.name }, toGuest: false }); this.dropDrink(); return; }
-        yield; continue;
-      }
-      away = 0;
-      const d = this.visitorDist();
-      if (d > (edge ? 11.5 : 4.2)) {
+      const d = this.visitorDist(), stop = apart({ close: v.seated, seen: d > 12 || this.seeGuest() }), what = { drink: this.carrying.name }, todo = E.step(H.now, H.dt, { here: this.inDomain(), near: d <= (edge ? 11.5 : stop + 0.8), home: d < 30 });
+      if (todo === 'keep') this.line('selfDrink', { extra: what, expr: 'sass' });
+      if (todo === 'keep' || todo === 'drop') { this.dropDrink(); return; }
+      if (E.away) { this.m.stop(); yield; continue; }
+      if (d > (edge ? 11.5 : stop + 0.8)) {
         if (H.now > replan) {
           replan = H.now + 1.2; edge = false;
-          const k = Math.max(0.01, d), tx = d < 40 ? v.x + ((this.x - v.x) / k) * 3.4 : v.x, tz = d < 40 ? v.z + ((this.z - v.z) / k) * 3.4 : v.z;
+          const k = Math.max(0.01, d), tx = d < 40 ? v.x + ((this.x - v.x) / k) * stop : v.x, tz = d < 40 ? v.z + ((this.z - v.z) / k) * stop : v.z;
           if (!this.m.goTo(0, tx, tz)) {
             const s = this.nearSpot(v.x, v.z, 16);
             if (s && Math.hypot(s.x - this.x, s.z - this.z) > 1) { if (!this.m.goTo(0, s.x, s.z)) edge = true; } else edge = true;
@@ -652,13 +654,10 @@ export class Gardener extends Robot {
         }
         const st = this.m.update(H.dt, d > 12 ? 1.4 : 0.9);
         if (st === 'idle' || st === 'arrived') { edge = true; this.m.faceTo(v.x, v.z, H.dt); }
-        if (edge && d < 30 && H.now > nextWait) { nextWait = H.now + 30; this.line('waiting', { extra: { drink: this.carrying.name }, toGuest: false }); }
       } else {
         this.m.stop(); this.m.faceTo(v.x, v.z, H.dt);
-        if (!arrived) { arrived = H.now; nextWait = H.now + (edge ? 24 : 16); this.line(edge && d > 6 ? 'edge' : 'deliver', { extra: { drink: this.carrying.name }, expr: 'happy' }); H.events.deliveries++; }
-        else if (H.now > nextWait) { nextWait = H.now + 16; this.line('waiting', { extra: { drink: this.carrying.name }, expr: 'sass' }); }
+        if (todo === 'offer') { this.line(edge && d > 6 ? 'edge' : 'deliver', { extra: what, expr: 'happy' }); H.events.deliveries++; } else if (todo === 'wait') this.line('waiting', { extra: what, expr: 'sass' });
       }
-      if ((arrived && H.now - arrived > 90) || H.now - t0 > 240) { this.line('selfDrink', { extra: { drink: this.carrying.name }, expr: 'sass' }); this.dropDrink(); return; }
       yield;
     }
     const s = this.hostSpot() ?? (this.roomHere() < 3 ? this.nearSpot(v.x, v.z, 13, 3.2) : null); if (s) yield* this.go(s.f, s.x, s.z, { tries: 1 });     // handed over: step back, out of her path
@@ -1196,8 +1195,9 @@ export class Gardener extends Robot {
       yield* this.wait(20, () => convo.ready >= 2);
       if (Math.hypot(p.x - this.x, p.z - this.z) > 14) return;                           // never shouted across the lawn
       for (const [who, text] of script.lines) {
+        if (H.talk.robot) break;      // (she has spoken to somebody: they leave it there)
         const sp = who === 'a' ? this : p;
-        const t = sp.say(text, { toGuest: false, secs: Math.min(6, 2.2 + text.length * 0.05) });
+        const t = sp.say(text, { toGuest: false, kind: 'chat', secs: Math.min(6, 2.2 + text.length * 0.05) });
         const end = H.now + Math.min(6, 2.2 + t.length * 0.05);
         while (H.now < end) { this.m.faceTo(p.x, p.z, H.dt); yield; }
       }

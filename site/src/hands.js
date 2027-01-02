@@ -21,6 +21,8 @@
 const Q = new URLSearchParams(location.search), HOOK = Q.get('hands') ?? '';
 const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+import { prepareWith } from 'shared/engine/ready.js';
+
 export function setupHands(ctx) {
   const { camera } = ctx;
   const api = window.__hands = { taken: [], handled: [], eaten: [], moved: [], held: null, open: null, ready: false };
@@ -77,19 +79,12 @@ export function setupHands(ctx) {
   api.takeDown = takeDown;
   api.aimedBook = () => books[aimed]?.rec ?? null;
 
-  // ---- The rest arrives once the visitor is walking and the page has a quiet moment --------------
-  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 300));
-  let carry = null;
-  const wait = setInterval(() => {
-    if (ctx.mode !== 'walk' || !(window.__ready || performance.now() > 20000)) return;
-    clearInterval(wait);
-    idle(() => {
-      carry = import('./hands/carry.js').then(m => { m.setupCarry(ctx, api); api.ready = true; }).catch(e => console.warn('hands: carry', e));
-      const tryIndex = () => { if (!books.length) return; if (!books.some(b => b.rec)) return setTimeout(tryIndex, 1000); import('shared/books/aim.js').then(m => { index = m.makeBookIndex(books); }); };
-      tryIndex();
-      if (HOOK) carry.then(() => hooks().catch(e => console.warn('hands: hook', e)));
-    });
-  }, 500);
+  // ---- The rest: made ready behind the loading screen ------------------------------------------
+  const carry = import('./hands/carry.js').then(m => { m.setupCarry(ctx, api); api.ready = true; }).catch(e => console.warn('hands: carry', e));
+  const aim = import('shared/books/aim.js'); prepareWith(() => Promise.all([carry, aim]), { soon: true });
+  const tryIndex = () => { if (!books.length) return; if (!books.some(b => b.rec)) return setTimeout(tryIndex, 1000); aim.then(m => { index = m.makeBookIndex(books); }); };
+  tryIndex();
+  if (HOOK) carry.then(() => hooks().catch(e => console.warn('hands: hook', e)));
 
   // ---- Test hooks -----------------------------------------------------------------------------
   const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -51,9 +51,9 @@ export default function (kit) {
   bookcase(bc, 2.3, 2.9, { d: 1.0, wood: 'oak_light#a3825c' });   // the same oak as the desk
   const bt = 2.9 + 0.125;                                               // the top of its cornice
   P.pothos(bc, -0.62, 0.5, bt, { size: 0.8, dir: 1.57, spread: 2.0, trail: 1.5 });
-  model('si_stereoscope', bc, -0.05, 0.5, bt, 0, { turn: 0.35, scale: 0.85 });    // a Victorian stereoscope
-  P.photo(bc, 0.45, 0.45, bt, P.snap(['#d8e4ec', '#f0e8d8'], '#a8b890', 2), 0.42, 0.52);
-  kit.jarCandle(bc, 0.88, 0.62, bt, { label: 'c#4f7f86/0.6', r: 0.13, tall: 0.28 });
+  model('yavoriv_horse', bc, 0.16, 0.66, bt, 0, { turn: 0.12 });    // a wooden horse on wheels
+  P.photo(bc, 0.62, 0.26, bt, P.snap(['#d8e4ec', '#f0e8d8'], '#a8b890', 2), 0.42, 0.52);
+  kit.jarCandle(bc, 0.97, 0.66, bt, { label: 'c#4f7f86/0.6', r: 0.13, tall: 0.28 });
 
   // ---- A desk on the back wall between the flue breast and the dressing-room door; Hokusai's cranes over it ----
   const dk = fr(34.6, 29.5, F2, 2);                                     // faces the hall wall; X 33.1-36.1

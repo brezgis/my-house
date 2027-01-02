@@ -11,11 +11,12 @@
 // Files: staff/nav.js (walkable grid, A*, path following), engine faculty/agent.js (tasks
 // as generators), staff/robots.js (the policy), staff/roomba.js, staff/talk.js
 // (the conversation card), staff/drinks.js (menu and glassware), staff/models.js
-// (bodies), staff/lines.js (what they say), shared/robokit/bubbles.js (speech bubbles).
+// (bodies), staff/lines.js (what they say), shared/dialogue (speech bubbles, the card, whose turn it is, what is remembered: engine/docs/dialogue.md).
 
+import { prepareWith } from 'shared/engine/ready.js';
 import { makeNav } from './staff/nav.js';
-import { makeBubbles } from 'shared/robokit/bubbles.js';
-import { makeTalk } from 'shared/faculty/talk.js';
+import { makeDialogue } from 'shared/dialogue/company.js';
+import { PACE } from 'shared/dialogue/pace.js';
 import { useThree } from './staff/models.js';
 import { useThreeDrinks, buildDrink, setFill, MENU, GARDEN_GIFTS } from './staff/drinks.js';
 import { Robot } from './staff/robots.js';
@@ -24,7 +25,6 @@ import { makeOutdoor } from './staff/outdoor.js';
 import { Gardener, gardenSpots } from './staff/gardeners.js';
 import { POIS } from './staff/lines.js';
 import { rngFrom } from 'shared/faculty/agent.js';
-import { shuffle } from 'shared/engine/shuffle.js';
 
 const PLAN_W = 43.33;
 const wx = X => X - PLAN_W / 2, wz = Y => -Y;
@@ -42,28 +42,18 @@ export function hireStaff(ctx) {
   const seed = Number(Q.get('staffseed') ?? ctx.seed ?? Math.floor(Math.random() * 1e9));
   const H = {
     ctx, nav, group, THREE, now: 0, dt: 1 / 60, rnd: rngFrom(seed), day: ctx.day,
-    bubbles: makeBubbles(THREE, camera, headless),
     visitor: { present: false, pressing: null, pressT: 0, since: 0, outside: false, outSince: 0, x: 0, y: 0, z: 0, f: 0, fx: 0, fz: -1, speed: 0, dx: 0, dz: -1, px: 0, pz: 0, room: null, roomSince: 0, poi: null, poiSince: 0, aimed: null, holding: null },
     // what the household remembers about this visit
     mem: { greeted: false, met: new Set(), asked: new Set(), rooms: new Set(), drinks: [], lastDrink: null, finished: false, lastSip: -1e9, toldDark: false },
     robots: [], gardeners: [], cats: [], roomba: null, out, spots: {}, empties: [],
     host: null, lastBanter: -60, lastOffer: -60, lastHostEnd: -999, lastNod: 0, hourSaid: -999,
-    roomSaid: {}, poiSaid: new Map(), bags: new Map(),
+    roomSaid: {}, poiSaid: new Map(),
     events: { lines: 0, greets: 0, hosts: 0, fetches: 0, deliveries: 0, drinksTaken: 0, setDown: 0, cleared: 0, doors: 0, banter: 0, tidies: 0, bumps: 0, asks: 0, choices: 0, looks: 0, lamps: 0 },
   };
-  H.talk = makeTalk(H, headless);
+  H.dialogue = makeDialogue(THREE, camera, H, { pace: PACE.brisk, colliders: ctx.colliders, far: 34, room: () => H.visitor.room, rnd: H.rnd, headless }); H.bubbles = H.dialogue.bubbles; H.talk = H.dialogue.talk;
 
-  // A shuffled bag per pool: nothing repeats until everything has been said once.
-  H.bag = (key, list) => {
-    let b = H.bags.get(key);
-    if (!b || b.i >= b.order.length || b.order.length !== list.length) {
-      const last = b?.order[b.order.length - 1];
-      const order = shuffle(list.map((_, i) => i), H.rnd);
-      if (order.length > 1 && order[0] === last) order.push(order.shift());
-      b = { order, i: 0 }; H.bags.set(key, b);
-    }
-    return list[b.order[b.i++]];
-  };
+  // One of a pool, and nothing again until everything in it has been said once: on this visit or the last (dialogue/memory.js)
+  H.bag = H.dialogue.pick;
   const camFloor = () => nav.floorOf(camera.position.y - 4);
   H.see = (a, b) => (a.f ?? 0) === (b.f ?? 0) && nav.see(a.f ?? 0, a.x, a.z, b.x, b.z);
   H.near = (a, d) => { const v = H.visitor; return v.present && v.f === a.f && Math.hypot(v.x - a.x, v.z - a.z) < d && (a.outdoor ? out.see(0, v.x, v.z, a.x, a.z) : nav.see(v.f, v.x, v.z, a.x, a.z)); };      // the indoor plan ends at the walls: the garden has its own
@@ -375,11 +365,18 @@ export function hireStaff(ctx) {
   }
 
   // ---- Keeping the plan up to date as the furniture arrives ------------------------------------
-  let lastSig = '', sigTimer = 0;
-  function maybeRebuild(force = false) {
-    const sig = `${ctx.colliders.length}|${scene.children.length}`;
-    if (!force && sig === lastSig) return;
-    lastSig = sig; nav.rebuild(group); findSpots(); out.rebuild(); H.gspots = gardenSpots(out, ctx);
+  let lastSig = '', lastSolid = -1, sigTimer = 0, parts = [];
+  // now: all of it at once (the first time, behind the loading screen). Otherwise a part a frame, and the garden's plan
+  // only when something solid has come or gone: drawn together they make one picture late.
+  function maybeRebuild(now = false) {
+    const solid = ctx.colliders.length, sig = `${solid}|${scene.children.length}`;
+    if (!now && sig === lastSig) return;
+    parts = [() => { nav.rebuild(group); findSpots(); }]; if (now || solid !== lastSolid) parts.push(() => { out.rebuild(); H.gspots = gardenSpots(out, ctx); }); parts.push(stepClear);
+    lastSig = sig; lastSolid = solid;
+    if (now) while (parts.length) parts.shift()();
+  }
+  // whoever the new plan leaves standing in something steps out of it
+  function stepClear() {
     for (const a of [...H.robots, H.roomba]) {
       if (!nav.free(a.m.f, nav.cellOf(a.m.x, a.m.z), a.m.need, a.m.opener)) {
         const c = nav.nearest(a.m.f, a.m.x, a.m.z, a.m.need, 6, a.m.opener);
@@ -399,7 +396,6 @@ export function hireStaff(ctx) {
       const vis = show && a.f === cf && Math.hypot(pos.x - cx, pos.z - cz) < 34 && (demo || (a.outdoor ? out.see(0, cx, cz, pos.x, pos.z) : nav.see(cf, cx, cz, pos.x, pos.z)));
       H.bubbles.place(a.bubble, pos, H.now, vis);
     }
-    H.bubbles.update(H.now);
   }
   H.roomba.headPos = out => out.set(H.roomba.x, H.roomba.y + 0.9, H.roomba.z);
 
@@ -411,7 +407,7 @@ export function hireStaff(ctx) {
     for (const r of H.robots) r.update(dt, H.now, draw && near(r));
     for (const g of H.gardeners) g.update(dt, H.now, draw && near(g));
     H.roomba.update(dt, H.now);
-    H.talk.update();
+    H.dialogue.update(H.now);
     holdUpdate(); emptiesUpdate(); bodiesUpdate();
     if (H.host && ![...H.robots, ...H.gardeners].some(r => r === H.host && ['host', 'greet', 'fetch', 'deliver', 'clear'].includes(r.taskName))) H.host = null;
   }
@@ -487,13 +483,14 @@ export function hireStaff(ctx) {
   }
 
   // ---- Running ------------------------------------------------------------------------------------
-  let started = false, since = 0;
+  let started = false, planned = false, since = 0;
+  if (!headless) prepareWith(() => () => { planned = true; maybeRebuild(true); });      // (behind the loading screen, once all the furniture stands)
   const wantDemo = Q.get('staffdemo'), fastForward = Number(Q.get('stafftime') ?? 0);
   function tick(t, dt) {
     since += dt; sigTimer -= dt;
-    if (sigTimer <= 0) { sigTimer = 1.5; maybeRebuild(); }
+    if (parts.length) parts.shift()(); else if (sigTimer <= 0) { sigTimer = 1.5; maybeRebuild(); }
     if (!started && (typeof window === 'undefined' || window.__ready || since > 14 || headless)) {
-      started = true; maybeRebuild(true);
+      started = true; if (!planned) maybeRebuild(true);
       if (fastForward > 0) { const n = Math.ceil(fastForward * 15); for (let i = 0; i < n; i++) step(1 / 15, false); }
       if (wantDemo) stage(wantDemo);
     }

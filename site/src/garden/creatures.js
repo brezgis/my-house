@@ -11,20 +11,16 @@
 // second, moves every frame only while she is near enough to see it, and is
 // hidden (and costs nothing) otherwise. Nothing is allocated per frame.
 
+import { prepareWith } from 'shared/engine/ready.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // (the animals load on a manager of their own: the threshold, main.js, waits on the default one, and should not wait for them)
 const AWAY = new THREE.LoadingManager();
 import { rng, cardMaterials, atlasTexture, cellUV } from 'shared/grounds/cards.js';
+import { FT, TAU, Walk, Flight, wingPair, turnTo, wrapA, clamp01, ease, wholeMesh } from 'shared/creatures/kit.js';      // (how animals go and turn: one set for every place; the crew itself is this garden's own, which finds its ground by looking)
+import { potSnail } from 'shared/creatures/snails.js';
 import { at as pondAt, sAt as pondS } from './pond_shape.js';
 
-export const FT = 3.28084;
-const TAU = Math.PI * 2;
-export const wrapA = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-export const turnTo = (a, b, k) => { const d = wrapA(b - a); return Math.abs(d) <= k ? b : a + Math.sign(d) * k; };
-export const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-export const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 
 // ---- The crew: lazy loading, distance and hour gating, one think a quarter-second ----------
 export function creatureKit(ctx) {
@@ -41,9 +37,8 @@ export function creatureKit(ctx) {
   const mesh = async (id, s = 1, tint = null) => {
     const key = id + '|' + s + '|' + tint;
     if (!meshes.has(key)) meshes.set(key, glb(id).then(g => {
-      let src = null; g.scene.updateMatrixWorld(true); g.scene.traverse(n => { if (n.isMesh && !src) src = n; });
-      const geo = src.geometry.clone().applyMatrix4(src.matrixWorld); geo.scale(FT * s, FT * s, FT * s); geo.computeBoundingSphere();
-      let mat = src.material; if (tint != null) { mat = mat.clone(); mat.color.multiply(new THREE.Color(tint)); }
+      let { geo, mat } = wholeMesh(g.scene); geo.scale(FT * s, FT * s, FT * s); geo.computeBoundingSphere();
+      if (tint != null) { mat = mat.clone(); mat.color.multiply(new THREE.Color(tint)); }
       return { geo, mat };
     }));
     const { geo, mat } = await meshes.get(key);
@@ -108,6 +103,14 @@ export function creatureKit(ctx) {
   // A crew member: { name, x, z, load (ft), live (ft), when(), init() -> Promise, show(on), think(t, d), tick(t, dt), check() }
   const add = c => { Object.assign(c, { loaded: false, loading: false, on: false }); crew.push(c); return c; };
   let next = 0;
+  // Before the place opens, those that live within reach of where the visitor will stand are made, and shown while
+  // everything is being sent to the card (engine/ready.js). (They used to come one at a time over the first ten seconds.)
+  prepareWith(async from => {
+    await kit.rest?.();
+    const near = crew.filter(c => !c.loaded && !c.loading && !c.failed && (c.when ? c.when() : true) && Math.hypot(from.x - c.x, from.z - c.z) < (c.load ?? 150) + 200);
+    await Promise.allSettled(near.map(async c => { c.loading = true; try { await c.init(); c.loaded = true; c.show?.(true); } catch (e) { c.failed = true; console.warn('creature', c.name, e?.message ?? e); } c.loading = false; }));
+    return () => { for (const c of near) if (c.loaded) c.show?.(c.on); };
+  });
   const all = new URLSearchParams(location.search).has('allcreatures');      // tests: load and run everything, everywhere
   animated.push((t, dt) => {
     if (!scene.visible && !all) return;                                       // the garden is out of sight: nothing runs
@@ -116,7 +119,7 @@ export function creatureKit(ctx) {
       next = t + 0.25;
       for (const c of crew) {
         const d = dist(c.x, c.z), want = c.when ? c.when() : true;
-        if (!c.loaded && !c.loading && (all || (want && d < (c.load ?? 150)))) {
+        if (!c.loaded && !c.loading && !c.failed && (all || (want && d < (c.load ?? 150)))) {
           c.loading = true;
           // (kept out of sight for a moment once made, so that the warmer, warm.js, has asked for its shaders before it is first drawn)
           c.init().then(() => { c.show?.(false); return new Promise(ok => setTimeout(ok, 1500)); }).then(() => { c.loaded = true; }).catch(e => { console.warn('creature', c.name, e?.message ?? e); });
@@ -152,140 +155,14 @@ export function creatureKit(ctx) {
   return kit;
 }
 
-// A walk along waypoints [[x, y, z], ...] at a speed, optionally in hops (stride, height): it
-// moves its object every frame it is stepped and turns it to face the way it goes (+z forward).
-export class Walk {
-  constructor(o) { this.o = o; this.pts = []; this.i = 0; this.speed = 1; this.hop = 0; this.stride = 1; this.ph = 0; this.turn = 7; this.sx = 0; this.sy = 0; this.sz = 0; this.seg = 1; this.face = true; }
-  go(pts, speed, hop = 0, stride = 1, turn = 7, base) { if (base != null) this.base = base; this.pts = pts; this.i = 0; this.speed = speed; this.hop = hop; this.stride = stride; this.turn = turn; this.begin(); return this; }
-  begin() {
-    const o = this.o.position; this.sx = o.x; this.sy = this.base ?? o.y; this.sz = o.z; this.ph = 0;
-    const p = this.pts[this.i]; if (!p) return;
-    const d = Math.hypot(p[0] - o.x, p[2] - o.z); this.seg = d;
-    this.st = this.hop ? d / Math.max(1, Math.round(d / this.stride)) : 1;
-  }
-  get busy() { return this.i < this.pts.length; }
-  step(dt) {
-    if (!this.busy) return false;
-    const p = this.pts[this.i], o = this.o.position, dx = p[0] - o.x, dz = p[2] - o.z, d = Math.hypot(dx, dz);
-    let fwd = 1;
-    if (this.face && d > 0.02) { const want = Math.atan2(dx, dz); this.o.rotation.y = turnTo(this.o.rotation.y, want, this.turn * dt); fwd = Math.max(0.2, Math.cos(wrapA(want - this.o.rotation.y))); }
-    const mv = Math.min(d, this.speed * dt * fwd);                                // it goes the way its head points: turning first, never crabwise
-    if (d > 1e-5) { o.x += dx / d * mv; o.z += dz / d * mv; }
-    const f = this.seg > 1e-4 ? 1 - Math.max(0, d - mv) / this.seg : 1;
-    this.ph += mv / this.st;
-    this.base = this.sy + (p[1] - this.sy) * f; this.lift = this.hop ? this.hop * Math.abs(Math.sin(Math.PI * this.ph)) : 0;
-    o.y = this.base + this.lift;
-    if (d - mv < 1e-4) { o.y = this.base = p[1]; this.lift = 0; this.sy = p[1]; this.i++; this.begin(); }
-    return true;
-  }
-}
-
-// A flight from where it is to (x, y, z) in a few seconds, rising over an arc; returns the progress 0..1.
-export class Flight {
-  constructor(o) { this.o = o; this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.u = 1; this.T = 1; this.lift = 1; }
-  go(x, y, z, T, lift = 1) { this.a.copy(this.o.position); this.b.set(x, y, z); this.u = 0; this.T = T; this.lift = lift; return this; }
-  get busy() { return this.u < 1; }
-  step(dt) {
-    if (this.u >= 1) return 1;
-    this.u = Math.min(1, this.u + dt / this.T);
-    const k = ease(this.u), o = this.o, a = this.a, b = this.b;
-    o.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + this.lift * 4 * k * (1 - k), a.z + (b.z - a.z) * k);
-    if (Math.hypot(b.x - a.x, b.z - a.z) > 0.3) o.rotation.y = turnTo(o.rotation.y, Math.atan2(b.x - a.x, b.z - a.z), dt * 9);
-    o.rotation.x = this.u < 0.8 ? -0.12 * Math.sin(Math.PI * this.u / 0.8) * Math.sign(b.y - a.y || 1) : -0.35 * Math.sin(Math.PI * (this.u - 0.8) / 0.2);   // flared to land
-    return this.u;
-  }
-}
-
-// Two flat wings for a bird that otherwise has its wings folded: hidden when it sits, beating in flight.
-// Each wing hinges on the body's long axis (z), so the pair beats up and down about the back.
-export function wingPair(span, chord, color, tip, at = [0, 0, 0]) {
-  const g = new THREE.BufferGeometry(), c0 = new THREE.Color(color), c1 = new THREE.Color(tip);
-  // root along z from +chord/2 (leading) to -chord/2, tip swept back at x = span/2
-  const P = [0, 0, chord * 0.5, 0, 0, -chord * 0.5, span * 0.5, 0, -chord * 0.55, 0, 0, chord * 0.5, span * 0.5, 0, -chord * 0.55, span * 0.42, 0, chord * 0.05];
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute([...c0.toArray(), ...c0.toArray(), ...c1.toArray(), ...c0.toArray(), ...c1.toArray(), ...c1.toArray()], 3));
-  g.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
-  const grp = new THREE.Group(); grp.position.set(...at); grp.visible = false;
-  const L = new THREE.Mesh(g, mat), R = new THREE.Mesh(g, mat); R.scale.x = -1;
-  for (const w of [L, R]) { w.castShadow = false; w.userData.creature = true; w.userData.wing = true; grp.add(w); }
-  grp.userData.flap = a => { L.rotation.z = a; R.rotation.z = -a; };      // a > 0: both tips up
-  return grp;
-}
-
-// Merge coloured parts into one mesh (vertex colours)
-function partsGeo(parts) {
-  return mergeGeometries(parts.map(([geo, color]) => {
-    const g = (geo.index ? geo.toNonIndexed() : geo).clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-    const n = g.attributes.position.count, c = new Float32Array(n * 3), col = new THREE.Color(color);
-    for (let i = 0; i < n; i++) col.toArray(c, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    return g;
-  }));
-}
-const S = (r, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
-const at = (g, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => { g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); return g; };
-
-// The snail: shell, foot and eye stalks apart, so it can pull in. Head toward +x, foot on y = 0.
-function snail(mat) {
-  const pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60, a = t * Math.PI * 5, rr = 0.12 * (1 - t * 0.85); pts.push(new THREE.Vector3(Math.cos(a) * rr, Math.sin(a) * rr + 0.14, t * 0.06 - 0.03)); }
-  const shellG = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.05, 6).toNonIndexed();
-  const sp = shellG.attributes.position, sc = new Float32Array(sp.count * 3);
-  for (let i = 0; i < sp.count; i++) { const band = Math.sin(i * 0.05) > 0.6; new THREE.Color(band ? 0x5a3a1e : 0xb0884a).toArray(sc, i * 3); }
-  shellG.deleteAttribute('uv'); shellG.setAttribute('color', new THREE.BufferAttribute(sc, 3));
-  const g = new THREE.Group();
-  const shell = new THREE.Mesh(shellG, mat), body = new THREE.Mesh(partsGeo([[at(S(0.06), 0.03, 0.03, 0, 3.4, 0.55, 1.0), 0x9a8a6a], [at(S(0.04, 8, 6), 0.21, 0.045, 0, 1.2, 0.9, 0.9), 0x9a8a6a]]), mat);
-  const stalkG = partsGeo([-1, 1].flatMap(s => [[at(new THREE.CylinderGeometry(0.008, 0.011, 0.11, 5), 0, 0.055, 0).rotateX(s * 0.35).rotateZ(-0.45), 0x8a7a5a],
-    [at(S(0.016, 6, 4), 0, 0.11, 0).rotateX(s * 0.35).rotateZ(-0.45), 0x2a2420]]).map(([geo, c], i) => [geo.translate(0, 0, (i < 2 ? -1 : 1) * 0.022), c]));
-  const stalks = new THREE.Mesh(stalkG, mat); stalks.position.set(0.23, 0.06, 0);
-  for (const m of [shell, body, stalks]) { m.castShadow = false; m.receiveShadow = true; m.userData.creature = true; g.add(m); }
-  g.userData = { body, stalks };
-  return g;
-}
-
 export function creatures(ctx, K) {
   const { scene, animated, day } = ctx, r = rng(31337);
   const kit = creatureKit(ctx), { add, mesh, ground, cast, dist, dist3, cam, feet, plant } = kit;
   const daytime = () => day.light > 0.3;
 
   // ---- The snail, creeping round the outside of the pot by the front door --------------------
-  // (K.snails gives the snail's old spot, 0.75 ft out and 0.8 ft up from the pot's foot; the pot is
-  // K.pot's lathe at size 0.95: its outer wall runs from radius 0.7 at 0.08 up to 0.86 at 1.0, then the lip.)
-  {
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
-    for (const sn of K.snails ?? []) {
-      const pot = sn.pot ?? { x: sn.x - 0.75, y: sn.y - 0.8, z: sn.z - 0.3, s: 0.95 }, s = pot.s;
-      const wallR = h => 0.7 + 0.16 * (h - 0.08) / 0.92, slope = 0.16 / 0.92;
-      let g = null, th = Math.atan2(sn.z - pot.z, sn.x - pot.x) + 0.6, ph = 1.2, k = 1, shyUntil = 0;
-      const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
-      const height = p => 0.56 + 0.3 * Math.sin(p);                               // unscaled height up the wall: from near the foot to just under the lip
-      const place = () => {
-        const h = height(ph), cx = Math.cos(th), cz = Math.sin(th), R = wallR(h) * s;
-        g.position.set(pot.x + cx * R, pot.y + h * s, pot.z + cz * R);
-        Y.set(cx, -slope, cz).normalize();                                          // the wall's outward normal
-        const dh = 0.16 * Math.cos(ph) * 0.35;                                       // creeping a little up or down as it goes
-        X.set(-cz, 0, cx).multiplyScalar(R).add(Z.set(cx * slope, 1, cz * slope).multiplyScalar(dh * s));          // round the pot, a little up or down
-        X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y);
-        g.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
-      };
-      add({
-        name: 'snail', x: pot.x, z: pot.z, load: 60, live: 45,
-        init: async () => { g = snail(mat); g.scale.setScalar(0.85); place(); scene.add(g); },
-        show: on => { g.visible = on; },
-        think: t => { if (dist3(g.position.x, g.position.y, g.position.z) < 3.2) shyUntil = t + 4; },
-        tick: (t, dt) => {
-          const shy = t < shyUntil;
-          k = shy ? Math.max(0, k - dt * 2.5) : Math.min(1, k + dt * 0.35);
-          const { body, stalks } = g.userData;
-          stalks.scale.setScalar(0.12 + 0.88 * k); body.scale.x = 0.45 + 0.55 * k;
-          stalks.rotation.set(0.18 * Math.sin(t * 0.9), 0.15 * Math.sin(t * 0.6 + 1), 0.12 * Math.sin(t * 1.3));
-          if (k > 0.97) { th += 0.03 * dt / (wallR(height(ph)) * s); ph += 0.03 * dt; place(); }
-        },
-        check: () => ({ x: g.position.x, y: g.position.y, z: g.position.z, perch: 'pot wall', err: Math.abs(Math.hypot(g.position.x - pot.x, g.position.z - pot.z) - wallR((g.position.y - pot.y) / s) * s) }),
-      });
-    }
-  }
+  // (K.snails gives the snail's old spot, 0.75 ft out and 0.8 ft up from the pot's foot; the pot is K.pot's lathe at size 0.95.)
+  for (const sn of K.snails ?? []) potSnail(kit, { pot: sn.pot ?? { x: sn.x - 0.75, y: sn.y - 0.8, z: sn.z - 0.3, s: 0.95 }, at: Math.atan2(sn.z - (sn.pot?.z ?? sn.z - 0.3), sn.x - (sn.pot?.x ?? sn.x - 0.75)) + 0.6 });
 
   // ---- The hare in the lettuces: nibbles, sits up and looks about, lollops off if you come close --
   if (K.rabbitAt) {
@@ -582,10 +459,6 @@ export function creatures(ctx, K) {
     });
   }
 
-  // ---- The rest, loaded when the garden is first seen ----
-  let more = false;
-  animated.push(() => {
-    if (more || !(scene.visible || kit.crew.length === 0)) return;
-    more = true; import('./creatures_more.js').then(m => m.moreCreatures(kit, K)).catch(e => console.warn('creatures_more', e));
-  });
+  // ---- The rest ----
+  kit.rest = () => import('./creatures_more.js').then(m => m.moreCreatures(kit, K)).catch(e => console.warn('creatures_more', e));
 }

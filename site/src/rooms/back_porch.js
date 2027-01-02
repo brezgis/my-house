@@ -3,6 +3,7 @@
 // hat and the jacket), a potting bench of herbs left of the garden steps, firewood right of
 // them, and a rocker with a lantern, and a lemon tree along the north screen.
 // Painted floor, cream beadboard below the screens, a haint-blue ceiling, café lights.
+import { storedLogs } from 'shared/kit/firewood.js';
 import * as THREE from 'three';
 import { BRASS, STEEL, BLACK, DARK, G } from 'shared/kit.js';
 import { F1 } from '../house.js';
@@ -75,7 +76,7 @@ export default function (kit) {
     { const x = 0.55; tube(sw, 'linen#e6dccb', [[x - 0.3, 0.2, 3.9], [x, 0.3, 4.82], [x + 0.3, 0.2, 3.9]], 0.03, 5);
       sw.soft('linen#e6dccb', x - 0.42, x + 0.42, 0.12, 0.32, 3.0, 3.95, 0.05); sign(sw, x, 0.325, 3.5, 0.72, 0.45, totePrint, { cw: 192, ch: 120 });
       tube(sw, 'c#d9b56a/0.8', [[x - 0.15, 0.22, 3.8], [x - 0.2, 0.22, 4.5]], 0.07, 8, true); for (let i = 0; i < 2; i++) tube(sw, i ? 'c#5a7a3a/0.7' : 'c#e8e8d8/0.6', [[x + 0.12 + i * 0.08, 0.2, 3.85], [x + 0.14 + i * 0.1, 0.24, 4.35]], 0.05, 6); }
-    { const x = 1.1; sw.soft('wool#a8564a', x - 0.12, x + 0.12, 0.1, 0.22, 3.3, 4.8, 0.05); sw.soft('wool#a8564a', x + 0.05, x + 0.25, 0.14, 0.26, 3.6, 4.8, 0.05); for (let i = 0; i < 5; i++) sw.box('wool#a8564a', x - 0.1 + i * 0.05, x - 0.08 + i * 0.05, 0.14, 0.18, 3.18, 3.3); }
+    { const x = 1.1; kit.scarf(sw, x, 0.22, 4.82, 'wool#a8564a', { w: 0.4, l1: 1.25, l2: 1.5 }); }
     { const x = 1.42; tube(sw, 'c#5a3a24/0.5', [[x, 0.3, 4.9], [x + 0.12, 0.3, 4.95], [x + 0.14, 0.32, 4.82], [x + 0.02, 0.32, 4.72], [x + 0.02, 0.32, 4.5]], 0.025, 6);
       ves(sw, 'c#26364f/0.6', x + 0.02, 0.32, 2.4, [[0, 0], [0.02, 0], [0.12, 0.35], [0.1, 1.6], [0.04, 2.1], [0, 2.1]], 10); }
     // a wall lantern above the hooks
@@ -106,21 +107,12 @@ export default function (kit) {
   }
 
   // ========================================================================================
-  // Firewood, right of the steps: split logs ends-out on an iron rack, kindling in a basket
+  // Firewood, right of the steps: split logs and rounds ends-out on an iron rack, kindling in a basket
   // ========================================================================================
   { const fw = fr(40.7, 45.83, PH, 2);                     // x = 40.7 - X (-2.0..2.0), y = 45.83 - Y
     for (const x of [-1.95, 1.95]) { fw.box(IRON, x - 0.04, x + 0.04, 0.12, 0.18, 0, 2.6); fw.box(IRON, x - 0.04, x + 0.04, 1.25, 1.31, 0, 2.6); fw.box(IRON, x - 0.04, x + 0.04, 0.12, 1.31, 0.15, 0.2); fw.box(IRON, x - 0.04, x + 0.04, 0.12, 1.31, 2.55, 2.6); }
     for (const y of [0.15, 1.28]) fw.box(IRON, -1.95, 1.95, y - 0.03, y + 0.03, 0.15, 0.2);
-    const bark = 'bark', end = 'c#cfa877/0.85', end2 = 'c#a8784a/0.85';
-    let zRow = 0.2;
-    for (let row = 0; row < 6; row++) {
-      let x = -1.88 + (row % 2) * 0.12, rMax = 0;
-      while (x < 1.85) { const r = 0.14 + rnd() * 0.08; if (x + 2 * r > 1.9) break; const len = 1.15 + rnd() * 0.15, cx = x + r, cz = zRow + r;
-        const g = new THREE.CylinderGeometry(r, r * 1.04, len, 8, 1, true); g.translate(cx, 0.15 + len / 2, cz); put(fw, g, bark);
-        const c = new THREE.CircleGeometry(r * 0.96, 8); c.rotateX(-Math.PI / 2); c.translate(cx, 0.152 + len, cz); put(fw, c, rnd() < 0.5 ? end : end2);
-        x += 2 * r + 0.01; rMax = Math.max(rMax, r); }
-      zRow += rMax * 1.75; if (zRow > 2.25) break;
-    }
+    storedLogs(kit, fw, 0, 0.72, 0.2, 1.22, 0.19, 11, 7);
     fw.block(-2.0, 2.0, 0.1, 1.35, 0, 2.6);
   }
   { const kb = fr(39.3, 43.9, PH + 0.015, 0); kb.block(-0.5, 0.5, -0.5, 0.5, 0, 1.6); ves(kb, 'wicker', 0, 0, 0, [[0, 0], [0.42, 0], [0.48, 0.7], [0.46, 0.72], [0.4, 0.06], [0, 0.06]], 18);
@@ -134,13 +126,13 @@ export default function (kit) {
   { // Meyer lemon in a big glazed pot
     const x = 1.15, y = 0.95; nw.block(x - 0.7, x + 0.7, y - 0.7, y + 0.7, 0, 3);
     ves(nw, 'c#2f5a6a/0.3', x, y, 0, [[0, 0], [0.45, 0], [0.62, 0.6], [0.66, 0.95], [0.68, 1.0], [0.6, 1.0], [0.58, 0.92], [0, 0.92]], 22);
-    ves(nw, 'c#3b2a1f/1', x, y, 0.9, [[0, 0], [0.58, 0], [0, 0.03]], 16);
+    ves(nw, 'c#3b2a1f/1', x, y, 0.92, [[0, 0], [0.583, 0.002], [0.3, 0.02], [0, 0.03]], 24);
     tube(nw, 'c#6a5a44/0.9', [[x, y, 0.92], [x + 0.05, y - 0.03, 2.2], [x - 0.02, y + 0.02, 3.1]], 0.05, 6);
     for (const [dx, dy, dz] of [[0.3, 0.1, 2.6], [-0.3, -0.1, 2.9], [0.1, -0.3, 3.4], [-0.1, 0.3, 3.2], [0, 0, 3.8]]) tube(nw, 'c#6a5a44/0.9', [[x, y, 2.4], [x + dx, y + dy, dz]], 0.025, 5);
     for (let i = 0; i < 190; i++) { const a = i * 2.4, el = (i % 11) / 11 * 2.4 - 1.2, R = (0.45 + 0.4 * rnd()) * Math.cos(el * 0.8), cx = x + Math.cos(a) * R * 0.95, cy = y + Math.sin(a) * R * 0.8, cz = 3.2 + Math.sin(el) * 0.75;
       put(nw, sweep2([[cx, cy, cz], [cx + Math.cos(a) * 0.16, cy + Math.sin(a) * 0.16, cz + 0.06], [cx + Math.cos(a) * 0.32, cy + Math.sin(a) * 0.32, cz + 0.0]], t => 0.075 * Math.sin(Math.PI * (0.08 + t * 0.9)) + 0.003), pick(['c#3f6232/0.5', 'c#4a6e38/0.5', 'c#355a2c/0.5'])); }
     for (const [a, R, z] of [[0.4, 0.62, 2.8], [2.1, 0.7, 3.1], [3.6, 0.6, 3.5], [5.0, 0.68, 2.95], [1.2, 0.5, 3.7]]) fruit(nw, 'lemon', x + Math.cos(a) * R, y + Math.sin(a) * R * 0.85, z, 1.1);
-    for (let i = 0; i < 3; i++) fruit(nw, 'lemon', x + 0.25 - i * 0.2, y + 0.35, 0.92);
+    for (const [dx, dy] of [[0.33, 0.2], [-0.12, 0.38], [-0.3, -0.26]]) fruit(nw, 'lemon', x + dx, y + dy, 0.935);   // windfalls
   }
   model('khr_sheen_chair', fr(41.0, 39.75, PH, 0), 0, 0, 0.015, 0, { turn: 0.6, seat: 1.5, collide: true });      // a mango velvet lounge chair (the rocking chairs are the front porch's)
   { const t = fr(41.75, 42.65, PH, 0);

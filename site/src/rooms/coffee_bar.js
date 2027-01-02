@@ -6,6 +6,7 @@
 // The west end is left clear: it is where the dining door, the back hall and the kitchen meet.
 import * as THREE from 'three';
 import { BRASS, STEEL, BLACK, DARK, G } from 'shared/kit.js';
+import { folded } from 'shared/kit/linen.js';
 import { F1 } from '../house.js';
 import { tools, romanShades, ART, T, SAGEP, HONEY, OAKW, WALNUT, PORC, NICKEL, CHROME, COPPER, GLASSY, TILE } from './kitchen.js';
 
@@ -119,7 +120,7 @@ export default function (kit) {
   // A plate of cardamom buns and croissants under a cloth, the sugar, the menu leaning on the wall
   plate(b, -3.6, 1.1, 3.02, 0.42, 'c#e8e2d4/0.25'); model('croissant', b, -3.75, 1.0, 3.06, 0, { turn: 0.5 }); model('croissant', b, -3.45, 1.2, 3.06, 0, { turn: 2.2 });
   for (const [x, y] of [[-3.55, 0.85], [-3.35, 0.98]]) { ves(b, 'c#c98a42/0.8', x, y, 3.06, [[0, 0], [0.1, 0], [0.11, 0.06], [0.07, 0.1], [0, 0.11]], 10); }
-  b.soft('linen#e6dccb', -3.95, -3.2, 1.3, 1.55, 3.02, 3.06, 0.02);
+  kit.put(b, 'linen#e6dccb', folded(0.75, 0.34, 0.07, { plies: 2 }), { at: [-3.58, 1.42, 3.02] });
   ves(b, PORC, -2.95, 0.55, 3.02, [[0, 0], [0.12, 0], [0.13, 0.22], [0.11, 0.24], [0.12, 0.26], [0.06, 0.3], [0.03, 0.34], [0, 0.34]], 14);
   { const mf = b.sub(-4.05, 0.22, 3.02); mf.box(WALNUT, -0.42, 0.42, 0, 0.06, 0, 1.15, { rot: [0, 0, 0] }); sign(mf, 0, 0.065, 0.58, 0.72, 1.02, coffeeMenu, { cw: 176, ch: 250 }); }
   potted(b, -1.9, 0.55, 6.3, { r: 0.14, h: 0.22, n: 14, len: 0.45, w: 0.07, up: 0.2, out: 1, droop: 1.6, pot: PORC });   // leaves short of the wall
@@ -155,7 +156,7 @@ export default function (kit) {
     const A = -0.52, Bc = 1.9;                                  // centres of the two food bays
     // floor: rice, a sack of flour, sparkling water, a basket of potatoes
     pack(ps, A - 0.6, 0.6, 0.35, 0.75, 0.42, 0.95, 'c#f4ead6/0.8', ART.rice, { cw: 160, ch: 202 });
-    ps.soft('linen#e6dccb', A + 0.05, A + 1.1, 0.25, 1.0, 0.35, 1.25, 0.15); ps.box('c#c8202a/0.6', A + 0.08, A + 1.07, 0.995, 1.005, 0.7, 0.78);
+    kit.sack(ps, A + 0.57, 0.62, 0.35, 'linen#e6dccb', { w: 1.0, d: 0.76, h: 1.25, tie: 'c#c8202a/0.6' });
     ps.box('c#2a5a3a/0.5', Bc - 1.05, Bc + 0.05, 0.2, 1.1, 0.35, 0.55); for (let i = 0; i < 12; i++) bottle(ps, Bc - 0.92 + (i % 4) * 0.26, 0.35 + Math.floor(i / 4) * 0.3, 0.45, { r: 0.1, h: 0.85, col: 'c#3a6a3a/0.15', cap: 'c#c9ccd0/0.3/1', neck: 0.03 });
     ps.box('wicker', Bc + 0.2, Bc + 1.1, 0.2, 1.1, 0.35, 0.39); for (const s of [-1, 1]) ps.box('wicker', Bc + 0.65 + s * 0.45 - 0.03, Bc + 0.65 + s * 0.45 + 0.03, 0.2, 1.1, 0.35, 0.75); ps.box('wicker', Bc + 0.2, Bc + 1.1, 1.07, 1.1, 0.35, 0.75); ps.box('wicker', Bc + 0.2, Bc + 1.1, 0.2, 0.23, 0.35, 0.75);
     for (let i = 0; i < 8; i++) fruit(ps, i % 3 ? 'potato' : 'onion', Bc + 0.38 + (i % 3) * 0.24, 0.38 + Math.floor(i / 3) * 0.25, 0.39 + (i > 5 ? 0.14 : 0));

@@ -27,6 +27,7 @@
 //                        edge anywhere (roundPuzzle in jigsaw_shapes.js). The lid shows the whole picture.
 // Neither costs more than the others: one mesh, one material, one texture.
 
+import { prepareWith } from 'shared/engine/ready.js';
 import * as THREE from 'three';
 import { F1 } from './house.js';
 import { wx, wz } from 'shared/builder.js';
@@ -289,7 +290,7 @@ export function setupJigsaw(ctx, modes, hold) {
       if (!loaded) {          // made ready off the main thread where the browser can, so the first sight of it does not stall
         const was = root.visible; root.visible = true;
         try { await ctx.renderer.compileAsync?.(root, ctx.camera, ctx.scene); } catch { /* compiled on first draw instead */ }
-        root.visible = was;
+        root.visible = was; ctx.renderer.initTexture(t);      // (and the picture itself is sent now)
       }
       loaded = true; loading = null; layoutDirty = true;
     }).catch(e => { console.warn('jigsaw picture', e); loading = null; texId = null; });
@@ -447,6 +448,7 @@ export function setupJigsaw(ctx, modes, hold) {
     const s = ctx.sound; if (s?.note) { s.note(72, 0, 1.4, 0.07); s.note(76, 0.14, 1.3, 0.07); s.note(79, 0.28, 1.3, 0.07); s.note(84, 0.46, 2.2, 0.08); }
   }
 
+  prepareWith(() => ensurePicture(), { soon: true });      // (behind the loading screen: it is a minute's walk from either way in)
   ctx.animated.push((t, dt) => {
     if (!loaded && !loading) {       // fetch the picture when you first come near the dining room
       const c = ctx.camera.position;

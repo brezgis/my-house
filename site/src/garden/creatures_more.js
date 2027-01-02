@@ -21,67 +21,13 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FT, Walk, Flight, wingPair, turnTo, wrapA, ease } from './creatures.js';
+import { FT, TAU, Walk, Flight, wingPair, flapping, splitHead, vcMat, coloured, tris, turnTo, wrapA, clamp, ease } from 'shared/creatures/kit.js';
+import { heron, ducklings } from 'shared/creatures/waterside.js';
+import { mouse } from 'shared/creatures/mouse.js';
 import { rng } from 'shared/grounds/cards.js';
-import { POND, at as pondAt, sAt as pondS, depthAt } from './pond_shape.js';
 import { ISLAND, islandEdge } from '../garden.js';
 
-const TAU = Math.PI * 2;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FLOWERS = new Set(['cosmos', 'lavender', 'catmint', 'coneflower', 'wildflowers', 'rose', 'marigold', 'spires', 'hydrangea', 'sunflower']);
-
-// A material whose wings beat: each vertex is turned about the body's long axis (z) by an angle
-// that grows with its distance from it, tips up on the upstroke; the phase differs per instance.
-function flapping(base, uT, amp, speed, glide = 0) {
-  const m = base.clone();
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uFlapT = uT;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFlapT;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-{
-  float id = float(gl_InstanceID);
-  float beat = sin(uFlapT * ${speed.toFixed(2)} + id * 2.3);
-  float on = ${glide > 0 ? `mix(1.0, 0.15, smoothstep(0.2, 0.6, sin(uFlapT * 0.45 + id * 1.7)))` : '1.0'};
-  float a = ${amp.toFixed(3)} * beat * on * smoothstep(0.0, 0.06, abs(transformed.x));
-  float x = transformed.x;
-  transformed.x = x * cos(a);
-  transformed.y += abs(x) * sin(a);
-}`);
-  };
-  m.customProgramCacheKey = () => 'flap' + amp + speed + glide;
-  return m;
-}
-
-// Split a mesh's geometry into the part above a height (a head) and the rest; the head's
-// geometry is moved so that its pivot (px, py, pz) is at its origin.
-function splitHead(geo, test, pivot) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone(), names = Object.keys(g.attributes), n = g.attributes.position.count / 3;
-  const parts = [{}, {}].map(() => Object.fromEntries(names.map(k => [k, []])));
-  const P = g.attributes.position;
-  for (let t = 0; t < n; t++) {
-    const cx = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3, cy = (P.getY(t * 3) + P.getY(t * 3 + 1) + P.getY(t * 3 + 2)) / 3, cz = (P.getZ(t * 3) + P.getZ(t * 3 + 1) + P.getZ(t * 3 + 2)) / 3;
-    const dst = parts[test(cx, cy, cz) ? 1 : 0];
-    for (const k of names) { const A = g.attributes[k]; for (let v = 0; v < 3; v++) for (let c = 0; c < A.itemSize; c++) dst[k].push(A.array[(t * 3 + v) * A.itemSize + c]); }
-  }
-  const out = parts.map(p => { const b = new THREE.BufferGeometry(); for (const k of names) { const A = g.attributes[k]; b.setAttribute(k, new THREE.BufferAttribute(new A.array.constructor(p[k]), A.itemSize, A.normalized)); } return b; });
-  out[1].translate(-pivot[0], -pivot[1], -pivot[2]);
-  for (const b of out) b.computeBoundingSphere();
-  return out;
-}
-
-const vcMat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true, ...o });
-function coloured(geo, color) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
-  const n = g.attributes.position.count, c = new Float32Array(n * 3), col = typeof color === 'function' ? null : new THREE.Color(color), tmp = new THREE.Color();
-  for (let i = 0; i < n; i++) (col ?? tmp.set(color(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)))).toArray(c, i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  return g;
-}
-function tris(list, color) {           // [[x,y,z]x3, ...] -> a coloured geometry
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(2), 3));
-  return coloured(g, color);
-}
 
 export function moreCreatures(kit, K) {
   const { ctx, day, cam, scene, mesh, glb, ground, breath, blocked, dist, dist3, add, feet, plant } = kit, r = rng(4242);
@@ -444,87 +390,10 @@ export function moreCreatures(kit, K) {
     }
   }
 
-  // ---- Heron in the pond shallows, early in the morning ----------------------------------------
-  {
-    const A0 = 2.0, S0 = 0.9;
-    const floor = new Float32Array(17);                                              // the pond's floor along its stretch (A0 +- 0.4), measured at load
-    const spotAt = a => { const [x, z] = pondAt(a, S0), f = clamp((a - A0 + 0.4) / 0.05, 0, 15.999), i = Math.floor(f); return [x, floor[0] ? floor[i] + (floor[i + 1] - floor[i]) * (f - i) : POND.y - depthAt(x, z), z]; };
-    let o, fp, wings, fl, standAt = NaN, standY = 0, a = A0, state = 'stand', until = 0, strikeAt = -9, gone = false, safe = 0, stepA = a, stepU = 1;
-    const [hx0, , hz0] = spotAt(A0);
-    add({
-      name: 'heron', x: hx0, z: hz0, load: 110, live: 90, when: () => { const h = hour(); return h >= 5 && h < 10.5; },
-      init: async () => {
-        for (let i = 0; i <= 16; i++) { if (i % 3 === 2) await breath(); const [x, z] = pondAt(A0 - 0.4 + i * 0.05, S0); floor[i] = ground(x, z, POND.y - 0.05, POND.y - depthAt(x, z)); }
-        const body = await mesh('v_heron'); fp = feet(body.geometry); o = new THREE.Group(); o.add(body); wings = wingPair(6.0, 1.3, 0x8a9096, 0x2a2c30, [0, 2.2, -0.1]); o.add(wings);
-        const [x, y, z] = spotAt(a); o.position.set(x, y, z); o.rotation.y = a + Math.PI; plant(o, fp, y); scene.add(o); fl = new Flight(o);
-      },
-      show: on => { o.visible = on && !gone; },
-      think: t => {
-        const p = o.position, d = dist(p.x, p.z);
-        if (gone) { safe = dist(hx0, hz0) > 45 ? safe + 0.25 : 0; if (safe > 20 && !fl.busy) { gone = false; o.visible = true; a = A0; const [x, y, z] = spotAt(a); o.position.set(x + 30, y + 25, z - 20); state = 'fly'; fl.go(x, y, z, 4, 3); } return; }
-        if (state === 'fly') return;
-        if (d < 12) { gone = true; safe = 0; state = 'fly'; const out = Math.atan2(p.z - cam.z, p.x - cam.x); fl.go(p.x + Math.cos(out) * 60, p.y + 30, p.z + Math.sin(out) * 60, 5, 4); return; }
-        if (d < 22 && state !== 'step' && t > until) {                              // wary: a slow stalk away along the shallows, as far as its stretch goes
-          const da = (wrapA(Math.atan2(cam.z - POND.z, cam.x - POND.x) - a) > 0 ? -1 : 1) * 0.25, to = clamp(a + da, A0 - 0.38, A0 + 0.38);
-          if (Math.abs(to - a) > 0.05) { stepA = to; stepU = 0; state = 'step'; } else { state = 'stand'; until = t + 4; }
-          return;
-        }
-        if (t < until || state === 'step') return;
-        const k = r();
-        if (k < 0.55) { state = 'stand'; until = t + 5 + r() * 12; }
-        else if (k < 0.8) { state = 'strike'; strikeAt = t; until = t + 1.5; }
-        else { stepA = clamp(a + (r() - 0.5) * 0.25, A0 - 0.38, A0 + 0.38); stepU = 0; state = 'step'; }
-      },
-      tick: (t, dt) => {
-        if (state === 'fly') {
-          fl.step(dt); wings.visible = true; wings.userData.flap(0.15 + 0.55 * Math.sin(t * 6.5)); o.rotation.x = -0.1;
-          if (!fl.busy) { wings.visible = false; o.rotation.x = 0; if (gone) o.visible = false; else { state = 'stand'; until = t + 6; o.rotation.y = a + Math.PI; } }
-          return;
-        }
-        if (state === 'step') {
-          stepU = Math.min(1, stepU + dt * 0.35); a += (stepA - a) * Math.min(1, dt * 0.6);
-          const [x, y, z] = spotAt(a); o.position.x = x; o.position.z = z; o.rotation.y = turnTo(o.rotation.y, a + Math.PI + Math.sign(stepA - a) * 1.4, dt * 1.5);
-          plant(o, fp, y);
-          if (stepU >= 1) { state = 'stand'; until = t + 4; }
-          return;
-        }
-        const u = t - strikeAt; o.rotation.x = u < 0.12 ? 0.55 * u / 0.12 : u < 0.4 ? 0.55 : u < 0.9 ? 0.55 * (1 - (u - 0.4) / 0.5) : 0;
-        if (standAt !== a) { standAt = a; standY = ground(o.position.x, o.position.z, POND.y - 0.05, spotAt(a)[1]); }      // the floor right under it, once it stands
-        plant(o, fp, standY);
-      },
-      check: () => ({ x: o.position.x, y: o.position.y, z: o.position.z, perch: 'pond shallows', hidden: gone, air: state === 'fly', err: gone || state === 'fly' ? 0 : Math.abs(pondS(o.position.x, o.position.z) - S0) > 0.06 ? 1 : 0 }),
-    });
-  }
-
-  // ---- Four ducklings in a line behind the brown duck (pond.js gives the ducks' live positions) --------------
-  {
-    const P = POND, N = 4, TR = 48, tx = new Float32Array(TR), tz = new Float32Array(TR); let inst, head = 0, filled = 0;
-    const ky = new Float32Array(N), kx = new Float32Array(N), kz = new Float32Array(N), kyaw = new Float32Array(N);
-    const mom = () => window.__pond?.ducks?.[1], WL = 0.082 * FT;          // the waterline, up from the feet: a third of the way up the body
-    add({
-      name: 'ducklings', x: P.x - 7, z: P.z, load: 90, live: 70, when: () => day.light > 0.3 && !!mom(),
-      init: async () => {
-        const src = await mesh('v_duckling', 1.0, 0xa88a58); inst = new THREE.InstancedMesh(src.geometry, src.material, N); inst.frustumCulled = false; inst.castShadow = false; inst.userData.creature = true; scene.add(inst);
-        const m = mom(); for (let i = 0; i < TR; i++) { tx[i] = m.x; tz[i] = m.z; } filled = TR;            // close round her to begin with
-        for (let k = 0; k < N; k++) { kx[k] = m.x - Math.sin(m.yaw) * 0.7 * (k + 1); kz[k] = m.z - Math.cos(m.yaw) * 0.7 * (k + 1); if (pondS(kx[k], kz[k]) > 0.88) { kx[k] = m.x; kz[k] = m.z; } kyaw[k] = m.yaw; }
-      },
-      show: on => { inst.visible = on; },
-      tick: (t, dt) => {
-        const m = mom(); if (!m) return;
-        if (Math.hypot(m.x - tx[head], m.z - tz[head]) > 0.3) { head = (head + 1) % TR; tx[head] = m.x; tz[head] = m.z; filled = Math.min(TR, filled + 1); }   // her track, a crumb every 0.3 ft
-        for (let k = 0; k < N; k++) {
-          const j = (head - 3 * (k + 1) - (k % 2) + TR * 2) % TR, gx = tx[j] + 0.25 * Math.sin(t * 0.5 + k * 1.7), gz = tz[j] + 0.25 * Math.cos(t * 0.6 + k * 2.3);
-          const dx = gx - kx[k], dz = gz - kz[k], d = Math.hypot(dx, dz), f = Math.min(1, dt * (d > 1.5 ? 2.5 : 1.2));
-          if (pondS(kx[k] + dx * f, kz[k] + dz * f) < 0.9) { kx[k] += dx * f; kz[k] += dz * f; }       // never out of the water if (d > 0.05) kyaw[k] = turnTo(kyaw[k], Math.atan2(dx, dz), dt * 3);
-          e.set(0.03 * Math.sin(t * 1.6 + k), kyaw[k], 0, 'YXZ'); q.setFromEuler(e); sv.setScalar(1);
-          pv.set(0, WL, 0).applyQuaternion(q); pv.set(kx[k] - pv.x, P.y + 0.006 * Math.sin(t * 2 + k) - pv.y, kz[k] - pv.z);     // floating at the waterline, whatever the bob
-          inst.setMatrixAt(k, m4.compose(pv, q, sv));
-        }
-        inst.instanceMatrix.needsUpdate = true; void ky;
-      },
-      check: () => ({ x: kx[0], y: P.y - WL, z: kz[0], perch: 'water', err: pondS(kx[0], kz[0]) > 0.95 ? 1 : 0, all: Array.from(kx, (x, k) => ({ x, y: P.y - 0.2, z: kz[k] })) }),
-    });
-  }
+  // ---- Heron in the pond shallows, early in the morning, and four ducklings in a line behind the brown duck (pond.js gives
+  // the ducks' live positions) ----
+  heron(kit, { at: 2.0, out: 0.9, ground, breath, rng: r, when: () => { const h = hour(); return h >= 5 && h < 10.5; } });
+  ducklings(kit, { mother: () => window.__pond?.ducks?.[1], when: () => day.light > 0.3 });
 
   // ---- Two rabbits on the lawn by the long border, at dawn -------------------------------------
   {
@@ -594,33 +463,7 @@ export function moreCreatures(kit, K) {
   }
 
   // ---- Mouse by the compost bays, dusk and night ---------------------------------------------
-  {
-    const spots = [[58.4, -107.4], [60.9, -107.2], [63.7, -107.5], [65.9, -107.3], [62.2, -106.6]], den = [61.6, -109.4];
-    let o, w, fp, state = 'freeze', until = 0, gone = false, safe = 0, gy = 0.03, pitch = 0;
-    add({
-      name: 'mouse', x: 62, z: -107.5, load: 60, live: 40, when: () => day.light < 0.45,
-      init: async () => { o = await mesh('v_mouse'); fp = feet(o.geometry); gy = ground(spots[1][0], spots[1][1], 2); o.position.set(spots[1][0], gy, spots[1][1]); plant(o, fp, gy); scene.add(o); w = new Walk(o); w.base = gy; },
-      show: on => { o.visible = on && !gone; },
-      think: t => {
-        const p = o.position, d = dist(p.x, p.z);
-        if (gone) { safe = d > 11 ? safe + 0.25 : 0; if (safe > 5) { gone = false; o.visible = true; o.position.set(den[0], gy, -107.75); const s = spots[Math.floor(r() * spots.length)]; w.go([[s[0], ground(s[0], s[1], 2), s[1]]], 3.5, 0.02, 0.2, 20, gy); state = 'dart'; } return; }
-        if (d < 7 && state !== 'flee') { w.go([[den[0], gy, -107.75]], 5, 0.02, 0.2, 25, gy); state = 'flee'; return; }      // into the heap at the front of the bay
-        if (state === 'flee') { if (!w.busy) { gone = true; safe = 0; o.visible = false; } return; }
-        if (w.busy || t < until) return;
-        const k = r();
-        if (k < 0.45) { const s = spots[Math.floor(r() * spots.length)]; w.go([[s[0], ground(s[0], s[1], 2), s[1]]], 3.5, 0.02, 0.2, 20, gy); state = 'dart'; }
-        else if (k < 0.75) { state = 'freeze'; until = t + 1 + r() * 3; }
-        else { state = 'wash'; until = t + 2 + r() * 2; }
-      },
-      tick: (t, dt) => {
-        if (w.step(dt)) { gy = w.base; pitch = 0; o.rotation.x = 0; plant(o, fp, gy, w.lift); return; }
-        pitch += ((state === 'wash' ? -0.5 : 0) - pitch) * Math.min(1, dt * 6);                  // sits up to wash, smoothly
-        o.rotation.x = pitch + (state === 'wash' ? 0.04 * Math.sin(t * 18) : 0);
-        plant(o, fp, gy);
-      },
-      check: () => ({ x: o.position.x, y: o.position.y, z: o.position.z, perch: gone ? 'den' : 'ground', hidden: gone, air: w.busy && w.lift > 0.005 }),
-    });
-  }
+  mouse(kit, { spots: [[58.4, -107.4], [60.9, -107.2], [63.7, -107.5], [65.9, -107.3], [62.2, -106.6]], den: [61.6, -107.75], at: [62, -107.5], ground: (x, z) => ground(x, z, 2), rng: r, when: () => day.light < 0.45 });
 
   // ---- Swallows high over the meadow, by day ------------------------------------------------------
   {

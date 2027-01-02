@@ -12,7 +12,7 @@
 // never between her and the great window; turns to her when spoken to; holds still while it speaks.
 // It lights the candles at dusk and snuffs them in the morning if she is about (through the candles'
 // own switches, so the house remembers them as it does every candle). It talks through the staff's
-// speech bubbles and conversation card (shared/robokit/bubbles.js, staff/talk.js), E to talk, three lines a card.
+// speech bubbles and conversation card (shared/dialogue), E to talk, three lines a card.
 //
 // Cost: six draw calls (body, face, ring, two hands, a taper flame shown only while lighting), about
 // 4k triangles; no lights; casts no shadow. It is built the first time anyone comes within 120 ft, and
@@ -25,6 +25,7 @@ import { paint, solid, makeFace, useThree } from '../staff/models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SAY from './chaplain_lines.js';
 import { local } from 'shared/engine/store.js';
+import { sides } from 'shared/kit/geom.js';
 
 // ---- the room (world feet; the numbers are chapel.js's) ------------------------------------------
 const CX = CHAPEL.x, FL = CHAPEL.floor;
@@ -70,7 +71,7 @@ const POLE_TIP = [0, 1.62, 0], BELL = [0.075, 1.44, 0];         // the wick-hold
 function buildBody(THREE) {
   useThree(THREE);
   const T = (g, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}) => g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)));
-  const sph = (r, w, h) => new THREE.SphereGeometry(r, w, h), cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
+  const sph = (r, w, h) => new THREE.SphereGeometry(r, w, h), cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, sides(Math.max(a, b), n));
   const visor = (r, phi, t0, t1) => { const g = new THREE.SphereGeometry(r, 18, 9, Math.PI / 2 - phi, phi * 2, t0, t1 - t0); g.scale(...BS); return g; };
   const onBody = (a, th, out = 0) => [(R + out) * Math.sin(th) * Math.sin(a) * BS[0], (R + out) * Math.cos(th) * BS[1], (R + out) * Math.sin(th) * Math.cos(a) * BS[2]];
   const mesh = (g, m = solid()) => { const o = new THREE.Mesh(g, m); o.castShadow = false; o.receiveShadow = true; return o; };
@@ -177,9 +178,9 @@ export function chaplain(ctx, K) {
   async function connect() {
     H = staffH();
     if (!H) {
-      const [{ makeBubbles }, { makeTalk }] = await Promise.all([import('shared/robokit/bubbles.js'), import('shared/faculty/talk.js')]);
+      const [{ makeBubbles }, { makeTalk }] = await Promise.all([import('shared/dialogue/bubbles.js'), import('shared/dialogue/card.js')]);
       if (staffH()) { H = staffH(); } else {
-        H = { now: 0, own: true, visitor: { present: false, f: 0, x: 0, z: 0 }, events: { choices: 0, asks: 0 }, bubbles: makeBubbles(THREE, ctx.camera, headless) };
+        H = { now: 0, own: true, visitor: { present: false, f: 0, x: 0, z: 0 }, events: { choices: 0, asks: 0 }, bubbles: makeBubbles(THREE, ctx.camera, headless, { colliders: ctx.colliders }) };
         H.talk = makeTalk(H, headless);
       }
     }
@@ -188,7 +189,8 @@ export function chaplain(ctx, K) {
   let connecting = null;
 
   const rnd = Math.random;
-  const bag = (key, list) => {                // a shuffled bag per pool, kept for the page's life
+  const bag = (key, list) => {                // a shuffled bag per pool: the household's, which is kept from visit to visit, or one of its own
+    if (H?.bag) return H.bag('moth.' + key, list);
     const b = (bag.m ??= new Map()).get(key);
     if (!b || !b.left.length) { const left = list.map((_, i) => i).sort(() => rnd() - 0.5); if (b && left.length > 1 && left[0] === b.last) left.push(left.shift()); bag.m.set(key, { left, last: null }); }
     const e = bag.m.get(key), i = e.left.shift(); e.last = i; return list[i];
@@ -211,7 +213,7 @@ export function chaplain(ctx, K) {
   function say(text, o = {}) {
     if (!bubble) return;
     const now = H.now;
-    bubble.say(text, o.secs ?? Math.min(12, 2.6 + text.length * 0.05), now);
+    bubble.say(text, o.secs ?? Math.min(12, 2.6 + text.length * 0.05), now, undefined, o.toHer === false ? 'bye' : H.talk.robot === me ? 'answer' : 'say');
     if (typeof window !== 'undefined') window.__said?.push(`${SAY.NAME}: ${text}`);
     S.expr = o.expr ?? 'neutral'; S.exprUntil = S.now + Math.min(6, 1.5 + text.length * 0.05);
     if (o.toHer !== false && V.d < 14) S.faceHerUntil = S.now + Math.min(10, 2.5 + text.length * 0.06);
@@ -270,7 +272,7 @@ export function chaplain(ctx, K) {
     },
     line(pool) { if (pool === 'walkedOff') say(bag('bye', SAY.BYE), { toHer: false }); },
   };
-  const inter = { x: S.x, y: FL + HOVER, z: S.z, reach: 7, size: 1.2, label: () => (H?.talk?.robot === me ? 'next line (or 1–3)' : `talk to ${SAY.NAME}`), act: () => {
+  const inter = { x: S.x, y: FL + HOVER, z: S.z, reach: 7, size: 1.2, label: () => (H?.talk?.robot === me ? '' : `talk to ${SAY.NAME}`), act: () => {
     if (!H) return;
     H.events && H.events.asks++;
     if (H.talk.robot !== me && H.talk.robot) H.talk.close();

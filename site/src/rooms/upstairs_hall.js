@@ -2,6 +2,8 @@
 // upstairs rooms (bath, bedrooms, dressing room, sleeping porch): plants,
 // towels, bottles, clothes, shoes, mirrors, sconces. It draws only through
 // the kit (frames, B.mesh, sign), so it keeps working when kit.js changes.
+import { rolled } from 'shared/kit/linen.js';
+import { sides } from 'shared/kit/geom.js';
 import * as THREE from 'three';
 import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
 import { wx, wz } from 'shared/builder.js';
@@ -30,7 +32,7 @@ export function upstairsProps(kit, seed = 1) {
   // A turned shape: profile [[radius, z], ...] from the bottom up (go up the outside and back
   // down the inside for a bowl). sx/sy stretch it along the frame's x / y.
   function lathe(f, mat, x, y, z, prof, o = {}) {
-    const g = new THREE.LatheGeometry(prof.map(([rr, zz]) => new THREE.Vector2(Math.max(0.0005, rr), zz)), o.seg ?? 20);
+    const g = new THREE.LatheGeometry(prof.map(([rr, zz]) => new THREE.Vector2(Math.max(0.0005, rr), zz)), sides(Math.max(...prof.map(q => q[0])), o.seg ?? 20));
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i));
     if (o.sx || o.sy) g.scale(o.sx ?? 1, 1, o.sy ?? 1);
     g.rotateY(theta(f)); const [a, b, c] = W3(f, x, y, z); g.translate(a, b, c); B.mesh(mat, g);
@@ -40,7 +42,7 @@ export function upstairsProps(kit, seed = 1) {
   function rod(f, mat, p, q, rad = 0.02, seg = 6) {
     const A = new THREE.Vector3(...W3(f, ...p)), Bv = new THREE.Vector3(...W3(f, ...q));
     const d = Bv.clone().sub(A), L = d.length(); if (L < 1e-4) return;
-    const g = new THREE.CylinderGeometry(rad, rad, L, seg, 1);
+    const g = new THREE.CylinderGeometry(rad, rad, L, sides(rad, seg), 1);
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rad * 6, uv.getY(i) * L);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     const m = A.clone().add(Bv).multiplyScalar(0.5); g.translate(m.x, m.y, m.z); B.mesh(mat, g);
@@ -60,28 +62,10 @@ export function upstairsProps(kit, seed = 1) {
   // ---- Leaves -------------------------------------------------------------------------
   // Each leaf: base (x,y,z), heading a (radians in the frame), rise e, length, width, droop,
   // cup. Built as a two-sided cupped strip; a few dozen triangles each.
+  const book = kit.leafBook();
   function leaves(f, mat, list) {
-    const pos = [], idx = [], uv = [];
-    for (const L of list) {
-      const N = L.n ?? 5, ca = Math.cos(L.a), sa = Math.sin(L.a), sx = -sa, sy = ca;
-      const rows = [];
-      for (let i = 0; i <= N; i++) {
-        const t = i / N, h = L.len * t * Math.cos(L.e), v = L.len * t * Math.sin(L.e) - (L.droop ?? 0) * L.len * t * t;
-        let hw = (L.w / 2) * Math.pow(Math.sin(Math.PI * Math.pow(t, L.shape ?? 0.8)), 0.75);
-        if (L.notch && i % 2) hw *= 0.45;
-        const cx = L.x + ca * h, cy = L.y + sa * h, cz = L.z + v, cup = (L.cup ?? 0.3) * hw;
-        rows.push([[cx - sx * hw, cy - sy * hw, cz + cup], [cx, cy, cz], [cx + sx * hw, cy + sy * hw, cz + cup]]);
-      }
-      for (const side of [0, 1]) {
-        const base = pos.length / 3;
-        rows.forEach((row, i) => row.forEach((p, k) => { pos.push(...W3(f, p[0], p[1], p[2] + (side ? -0.004 : 0))); uv.push(k * 0.5, i / N); }));
-        for (let i = 0; i < N; i++) for (let k = 0; k < 2; k++) {
-          const a = base + i * 3 + k, b = a + 1, c = a + 3, d = a + 4;
-          side ? idx.push(a, b, d, a, d, c) : idx.push(a, d, b, a, c, d);
-        }
-      }
-    }
-    meshFrom(mat, pos, idx, uv);
+    for (const L of list) book.leaf(f, mat, [L.x, L.y, L.z], L.a, L.e, L.len, L.w / 2, { droop: L.droop ?? 0, fold: L.cup ?? 0.3, shape: L.kind ?? 'oval' });
+    book.flush();
   }
   const LEAF = ['c#3f5a32/0.6', 'c#4f6b3c/0.6', 'c#5a7a44/0.6'];
 
@@ -93,20 +77,10 @@ export function upstairsProps(kit, seed = 1) {
   // Boston fern: arching notched fronds that spill over the pot. Loves a steamy bath.
   function fern(f, x, y, z, o = {}) {
     const k = o.size ?? 1, top = o.noPot ? z : pot(f, x, y, z, 0.42 * k, 0.75 * k, o.pot);
-    const list = [];
-    for (let i = 0; i < (o.n ?? 30); i++) {
-      const a = o.dir !== undefined ? o.dir + (r() - 0.5) * (o.spread ?? 3) : r() * 6.283, rr = r() * 0.15 * k;
-      list.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr, z: top, a, e: 0.35 + r() * 0.95, len: (1.1 + r() * 0.7) * k, w: 0.3 * k, droop: o.droop ?? 0.95, cup: 0.15, n: 9, notch: true, shape: 0.6 });
-    }
-    leaves(f, o.mat ?? 'c#4f6b44/0.6', list);
+    kit.pottedPlant(f, x, y, top, 'fern', { noPot: true, size: 1.15 * k, dir: o.dir, spread: o.spread });
   }
   // Snake plant: stiff upright blades.
-  function snake(f, x, y, z, o = {}) {
-    const k = o.size ?? 1, top = pot(f, x, y, z, 0.38 * k, 0.8 * k, o.pot ?? 'c#cfcbc4/0.4');
-    const list = [];
-    for (let i = 0; i < 11; i++) { const a = r() * 6.283, rr = r() * 0.17 * k; list.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr, z: top - 0.02, a, e: 1.3 + r() * 0.24, len: (1.4 + r() * 1.3) * k, w: 0.24 * k, droop: 0, cup: 0.45, n: 4, shape: 0.55 }); }
-    leaves(f, 'c#3f5a36/0.6', list);
-  }
+  const snake = (f, x, y, z, o = {}) => kit.pottedPlant(f, x, y, z, 'snake', { size: 0.95 * (o.size ?? 1), pot: o.pot ?? 'c#cfcbc4/0.4' });
   // Fiddle-leaf fig: a floor tree with big paddle leaves.
   function fig(f, x, y, z, o = {}) {
     const k = o.size ?? 1, top = pot(f, x, y, z, 0.55 * k, 1.2 * k, o.pot ?? 'c#d8d0bd/0.4');
@@ -123,16 +97,7 @@ export function upstairsProps(kit, seed = 1) {
   // Pothos: heart leaves on vines trailing over the edge of a shelf or pot.
   function pothos(f, x, y, z, o = {}) {
     const k = o.size ?? 1, top = o.noPot ? z : pot(f, x, y, z, 0.32 * k, 0.5 * k, o.pot ?? 'c#cfcbc4/0.4');
-    const list = [];
-    for (let v = 0; v < (o.vines ?? 7); v++) {
-      const a0 = (o.dir ?? r() * 6.283) + (r() - 0.5) * (o.spread ?? 6.283);
-      const len = (o.trail ?? 1.6) * (0.4 + r() * 0.8);
-      for (let t = 0; t < len; t += 0.17) {
-        const out = Math.min(t, 0.35) + 0.25 * k, down = Math.max(0, t - 0.3);
-        list.push({ x: x + Math.cos(a0) * out, y: y + Math.sin(a0) * out, z: top + 0.08 - down, a: a0 + (r() - 0.5) * 2.2, e: -0.2 + r() * 0.6, len: 0.24 * k, w: 0.2 * k, droop: 0.1, cup: 0.3, n: 3, shape: 1.2 });
-      }
-    }
-    leaves(f, o.mat ?? 'c#4f6b3c/0.6', list);
+    kit.pottedPlant(f, x, y, top, 'trailing', { noPot: true, size: k, dir: o.dir, spread: o.spread, vines: o.vines, trail: o.trail ?? 1.6, reach: 0.35 + 0.25 * k });
   }
   // A cluster of tulip-ish blooms in a jar (a lighter alternative to posy).
   function stems(f, x, y, z, colour = 'c#c9707a/0.9', n = 7, o = {}) {
@@ -149,21 +114,11 @@ export function upstairsProps(kit, seed = 1) {
 
   // ---- Linen ----------------------------------------------------------------------------
   // A stack of folded towels (or sweaters): the fold faces the frame's front.
-  function towels(f, x, y, z, n, colours, w = 1.05, d = 0.75, t = 0.15) {
-    for (let i = 0; i < n; i++) {
-      const c = colours[i % colours.length], o = (r() - 0.5) * 0.06, zz = z + i * t;
-      f.soft(c, x - w / 2 + o, x + w / 2 + o, y - d / 2, y + d / 2, zz, zz + t - 0.005, Math.min(0.06, t * 0.45));
-    }
-    return z + n * t;
-  }
+  const towels = (f, x, y, z, n, colours, w = 1.05, d = 0.75, t = 0.15) => kit.foldedStack(f, x, y, z, n, colours, { w, d, t });
   // A towel folded over a bar that runs along x at (y, z).
-  function hungTowel(f, x0, x1, y, z, colour, drop = 1.4) {
-    f.soft(colour, x0, x1, y - 0.075, y - 0.025, z - drop, z + 0.04, 0.025);
-    f.soft(colour, x0 + 0.03, x1 - 0.03, y + 0.025, y + 0.075, z - drop * 0.82, z + 0.04, 0.025);
-    f.soft(colour, x0, x1, y - 0.075, y + 0.075, z + 0.0, z + 0.06, 0.03);
-  }
+  const hungTowel = (f, x0, x1, y, z, colour, drop = 1.4) => kit.hangingTowel(f, (x0 + x1) / 2, y, z + 0.02, x1 - x0, drop, colour, { rail: 0.02 });
   // Rolled towels standing upright (spa-style), in a row along x.
-  function rolls(f, x, y, z, n, colour, rad = 0.17) { for (let i = 0; i < n; i++) f.cyl(colour, x + i * rad * 2.05, y, z, z + 0.85, rad, rad, 14); }
+  function rolls(f, x, y, z, n, colour, rad = 0.17) { for (let i = 0; i < n; i++) kit.put(f, colour, rolled(rad, 0.85), { ry: Math.PI / 2, rx: 0, at: [x + i * rad * 2.05 - rad, y, z + 0.425] }); }      // stood on end, their spirals up
 
   // ---- Bottles and toiletries ------------------------------------------------------------
   function bottle(f, x, y, z, o = {}) {
@@ -246,19 +201,8 @@ export function upstairsProps(kit, seed = 1) {
   // A bathrobe hanging from a hook on the wall (wall at y = 0, front toward +y).
   function robe(f, x, z, colour = 'wool#e6e0d4') {
     f.cyl(BRASS, x, 0.06, z - 0.02, z + 0.1, 0.035, 0.035, 8); rod(f, BRASS, [x, 0.0, z + 0.04], [x, 0.2, z + 0.1], 0.025, 6);
-    const dk = shadeOf(colour);
-    // hung by its loop: a pinched neck, the body widening to the hem, sleeves hanging at the sides
-    f.soft(colour, x - 0.16, x + 0.16, 0.04, 0.2, z - 0.4, z + 0.06, 0.06);
-    f.soft(colour, x - 0.42, x + 0.42, 0.03, 0.2, z - 1.2, z - 0.3, 0.08);
-    f.soft(colour, x - 0.5, x + 0.5, 0.03, 0.2, z - 2.4, z - 1.05, 0.08);
-    f.soft(colour, x - 0.56, x + 0.56, 0.03, 0.21, z - 3.5, z - 2.3, 0.08);
-    for (const s of [-1, 1]) f.soft(colour, x + s * 0.6 - 0.11, x + s * 0.6 + 0.11, 0.06, 0.24, z - 2.25, z - 0.75, 0.08);        // sleeves
-    for (const s of [-1, 1]) f.soft(dk, x + s * 0.1 - 0.07, x + s * 0.1 + 0.07, 0.18, 0.225, z - 1.7, z - 0.35, 0.03);            // shawl collar
-    f.box(dk, x + 0.02, x + 0.045, 0.2, 0.225, z - 3.45, z - 1.7);                                                               // the overlapping front
-    f.soft(colour, x - 0.52, x + 0.52, 0.2, 0.25, z - 2.2, z - 2.08, 0.03);                                                      // tied belt, ends hanging
-    f.soft(colour, x + 0.05, x + 0.15, 0.22, 0.27, z - 2.85, z - 2.15, 0.03); f.soft(colour, x + 0.18, x + 0.28, 0.21, 0.26, z - 2.7, z - 2.15, 0.03);
+    kit.coatOnPeg(f, x, 0.2, z + 0.08, colour, 'robe', { squash: 1 });
   }
-  const shadeOf = c => { const m = /^(.*#)([0-9a-f]{6})(.*)$/i.exec(c); if (!m) return c; const v = parseInt(m[2], 16), k = 0.8, ch = sh => Math.round(((v >> sh) & 255) * k); return m[1] + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0') + m[3]; };
 
   // ---- Light and reflection ----------------------------------------------------------------
   // Wall sconce (wall at y = 0): brass plate and arm, a pleated warm shade. Lit.
@@ -341,7 +285,7 @@ export default function (kit) {
   const ht = 3.3 + 0.125;                                                         // the top of the cornice
   tableLamp(hb, -2.2, 0.6, ht, 'c#a8a49c/0.4'); P.pothos(hb, 2.45, 0.5, ht, { dir: 1.57, spread: 2.4, trail: 1.9 });
   model('si_ewer', hb, 0.4, 0.5, ht, 0, { turn: 0.4 });                          // a blue-and-white porcelain ewer
-  bookStack(hb, -0.9, 0.45, ht, 3); P.photo(hb, 1.25, 0.4, ht, P.snap(['#9cc0d8', '#e8e0cc'], '#c8b48a', 2));
+  bookStack(hb, -0.9, 0.45, ht, 3); model('kashan_ram', hb, 1.3, 0.48, ht, 0, { turn: -0.35 });      // and a blue ram who was one too, six hundred years before it
   picture(hb, 'plan_details', 0, 5.5, 1.9, 2.0, { frame: BLACK, border: 0.07, mat: 0.2 });
 
   // The window nook: a deep chair turned to the light, a little table, a tall plant, a lamp

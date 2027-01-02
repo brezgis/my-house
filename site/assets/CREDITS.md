@@ -11,6 +11,8 @@ All textures and the lighting environment are CC0 (public domain).
 
 ## Furnishing
 
+- Museum objects with a card of their own (src/curios.js): scans of real things from open collections, CC0 or public domain,
+  each with its object page and its scan in docs/credits/curios.md.
 - Furniture and decor models (assets/models): Poly Haven, CC0. Textures reduced in size.
 - Paintings (assets/art), public-domain scans via Wikimedia Commons: Levitan, *Golden Autumn*
   (1895); Klimt, *The Kiss*; Bruegel, *Hunters in the Snow*; Van Gogh, *Sunflowers*;

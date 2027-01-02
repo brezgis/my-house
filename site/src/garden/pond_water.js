@@ -115,7 +115,7 @@ export function sink(sh, { caustics = 1, fade = null } = {}) {
     float lit = 1.0 + uCaus * ${caustics.toFixed(2)} * (pondCaustic(vPW.xz) - 0.35) * smoothstep(0.0, 0.5, vDeep);
     vec3 tr = exp(-vDeep * (0.75 + 1.0 / max(toEye.y, 0.22)) * vec3(0.30, 0.17, 0.23));
     outgoingLight = outgoingLight * max(lit, 0.4) * tr * uDim + uMurk * (1.0 - tr.g);
-    ${fade ? `{ float gone = max(smoothstep(45.0, 110.0, ${fade}), smoothstep(0.2, 0.07, toEye.y)) * 0.88;      // far off and at a low angle a fish is only a hint of colour in dark water
+    ${fade ? `{ float gone = max(smoothstep(45.0, 110.0, ${fade}), (1.0 - smoothstep(0.07, 0.2, toEye.y))) * 0.88;      // far off and at a low angle a fish is only a hint of colour in dark water
       outgoingLight = mix(outgoingLight, uMurk * 1.6, gone); }` : ''}
   }
   #include <opaque_fragment>`);
@@ -224,19 +224,19 @@ vec3 pondN; float pondH, pondSheen;`)
     vec3 toEye = normalize(cameraPosition - vPW);
     float c = clamp(dot(pondN, toEye), 0.0, 1.0), fres = 0.035 + 0.965 * pow(1.0 - c, 5.0);
     vec3 R = reflect(-toEye, pondN);
-    vec3 refl = mix(outgoingLight, uBank, smoothstep(0.34, 0.1, R.y) * 0.8);
+    vec3 refl = mix(outgoingLight, uBank, (1.0 - smoothstep(0.1, 0.34, R.y)) * 0.8);
     float hint = 0.0;
     // a soft hint of what really stands over the water: the willow's crown, and the bridge (its two rail planes and its deck)
-    { vec3 oc = uWillow.xyz - vPW; float tc = dot(oc, R); if (tc > 0.0) { float m = 0.85 * smoothstep(uWillow.w, uWillow.w * 0.5, length(oc - R * tc)); refl = mix(refl, uWillowCol, m); hint = m * 0.5; } }
+    { vec3 oc = uWillow.xyz - vPW; float tc = dot(oc, R); if (tc > 0.0) { float m = 0.85 * (1.0 - smoothstep(uWillow.w * 0.5, uWillow.w, length(oc - R * tc))); refl = mix(refl, uWillowCol, m); hint = m * 0.5; } }
     for (int k = 0; k < 2; k++) {
       float tb = (uBridge.x + (k == 0 ? -uBridge.y : uBridge.y) - vPW.x) / (abs(R.x) > 1e-4 ? R.x : 1e-4); if (tb <= 0.0) continue;
       vec3 hb = vPW + R * tb; float ub = (hb.z - uBridge.z) / (uBridge.w - uBridge.z); if (ub <= 0.0 || ub >= 1.0) continue;
       float rel = hb.y - (uArch.x + uArch.y * sin(3.1416 * ub));
-      float beam = smoothstep(-0.8, -0.6, rel) * smoothstep(0.12, -0.02, rel), rails = smoothstep(0.0, 0.25, rel) * smoothstep(3.3, 2.95, rel) * (0.3 + 0.5 * smoothstep(2.45, 2.75, rel));
+      float beam = smoothstep(-0.8, -0.6, rel) * (1.0 - smoothstep(-0.02, 0.12, rel)), rails = smoothstep(0.0, 0.25, rel) * (1.0 - smoothstep(2.95, 3.3, rel)) * (0.3 + 0.5 * smoothstep(2.45, 2.75, rel));
       refl = mix(refl, uWoodCol, max(beam, rails)); hint = max(hint, max(beam, rails));
     }
     { float td = (uArch.x + uArch.y * 0.8 - 0.5 - vPW.y) / max(R.y, 1e-3); vec3 hd = vPW + R * td; float ud = (hd.z - uBridge.z) / (uBridge.w - uBridge.z);
-      refl = mix(refl, uWoodCol * 0.45, smoothstep(uBridge.y + 0.3, uBridge.y - 0.3, abs(hd.x - uBridge.x)) * smoothstep(0.0, 0.06, ud) * smoothstep(1.0, 0.94, ud)); }
+      refl = mix(refl, uWoodCol * 0.45, (1.0 - smoothstep(uBridge.y - 0.3, uBridge.y + 0.3, abs(hd.x - uBridge.x))) * smoothstep(0.0, 0.06, ud) * (1.0 - smoothstep(0.94, 1.0, ud))); }
     float glint = max(0.0, max(refl.r, max(refl.g, refl.b)) - 1.2);
     outgoingLight = refl;
     diffuseColor.a = clamp(fres + 0.05 + hint * 0.2 + pondSheen + pondH * 0.34 + glint * 0.25, 0.0, 1.0) * vEdge;

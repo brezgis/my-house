@@ -182,7 +182,7 @@ export function buildPotager(K) {
     F.drift('grass', x, z, 0.6, 0.4, 3, 0.45, { y: 1.3 });
     K.tube(PAINT.iron, P2(-1.8, 1.1, -0.45), P2(1.5, 0.45, -0.4), 0.05, 5); K.tube(PAINT.iron, P2(-1.8, 1.1, 0.45), P2(1.5, 0.45, 0.4), 0.05, 5);
     K.tube(PAINT.iron, P2(-0.8, 0.9, -0.45), P2(-0.9, 0, -0.45), 0.04, 4); K.tube(PAINT.iron, P2(-0.8, 0.9, 0.45), P2(-0.9, 0, 0.45), 0.04, 4);
-    const wheel = new THREE.TorusGeometry(0.42, 0.1, 6, 16); wheel.rotateY(a + Math.PI / 2); const [wx, , wz] = P2(1.55, 0, 0); wheel.translate(wx, 0.5, wz); K.put('c#202020/0.9', wheel);
+    const wheel = new THREE.TorusGeometry(0.42, 0.1, 8, 26); wheel.rotateY(a + Math.PI / 2); const [wx, , wz] = P2(1.55, 0, 0); wheel.translate(wx, 0.5, wz); K.put('c#202020/0.9', wheel);
     K.collide(x - 1.8, x + 1.8, z - 1.6, z + 1.6, 2.5);
   }
   // ---- Tools and small things ----
@@ -211,7 +211,7 @@ export function buildPotager(K) {
     // the door: stiles and rails, a boarded panel below the lock rail, four panes above it, a brass knob on each side
     // (it was a blank white slab laid against the wall). A part of its own, built shut across the doorway about its
     // hinge on the east jamb, and swung by potagerLife (below): it stands wide open to begin with, as it always did,
-    // and can be shut and opened (Anna, 2026-11-21: "the greenhouse door needs to be able to open/close").
+    // and can be shut and opened from either side.
     {
       const W = 2.9, H = 6.62, T = 0.06, hx = cx + 1.62, hz = gz1 - 0.04, d = place(K, hx, 0.14, hz, Math.PI).part(0, 0, 0);
       d.box(frame, 0, 0.22, 0, H, -T, T); d.box(frame, W - 0.22, W, 0, H, -T, T);

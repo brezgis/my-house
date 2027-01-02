@@ -109,7 +109,7 @@ export function buildRobot(key) {
   ring.position.y = ringY; bob.add(ring);
   // little floating mitten hands
   const handSize = key === 'fig' ? 0.085 : 0.12;
-  const handGeo = paint(T(sph(handSize, 10, 7), { s: [1, 0.85, 1.15] }), key === 'mort' ? '#e8dcc4' : '#f4eee2');
+  const handGeo = paint(T(sph(handSize, 20, 14), { s: [1, 0.85, 1.15] }), key === 'mort' ? '#e8dcc4' : '#f4eee2');
   const hands = [handL, handR].map(p => { const h = new THREE.Group(); h.position.set(...p); h.userData.rest = p; h.add(mesh(handGeo)); bob.add(h); return h; });
   // Mort's cleaning kit: a spray bottle in the left hand, a folded yellow cloth in the right
   if (key === 'mort') {
@@ -216,7 +216,7 @@ const toolGeo = {
   broom: () => [
     paint(T(cyl(0.035, 0.035, 2.6, 8), { p: [0, -0.85, 0] }), WOOD),
     paint(T(cyl(0.07, 0.07, 0.12, 10), { p: [0, -2.15, 0] }), '#5b4630'),
-    paint(T(new THREE.ConeGeometry(0.2, 0.48, 12, 1, true), { p: [0, -2.4, 0], s: [1, 1, 0.75] }), '#c2a35e'),       // a besom of birch twigs
+    paint(T(new THREE.ConeGeometry(0.2, 0.48, 18, 1, true), { p: [0, -2.4, 0], s: [1, 1, 0.75] }), '#c2a35e'),       // a besom of birch twigs
     paint(T(cyl(0.2, 0.2, 0.02, 12), { p: [0, -2.635, 0], s: [1, 1, 0.75] }), '#a98a4c'),
   ],
 };
@@ -259,8 +259,8 @@ export function buildGardener(key) {
     parts.push(paint(SH.body(24, 16), p => { const m = Math.sin(p.x * 19) * Math.sin(p.z * 21 + p.y * 7); return p.y < -0.28 + 0.1 * m ? '#6a4f36' : m > 0.55 ? '#5f7f4a' : '#9bb09a'; }));        // weathered sage (greyer and cooler than Bramble's leaf green), mossy patches, mud below
     parts.push(paint(SH.band(-0.165, -0.075, v => 0.006 + 0.03 * roll(v), 52, 4), '#6b4a2e'));                     // a worn leather belt
     parts.push(paint(SH.place(new THREE.BoxGeometry(0.15, 0.04, 0.12).translate(0, 0.03, 0), -0.12, 0), BRASS));    // and its buckle
-    parts.push(paint(T(new THREE.SphereGeometry(0.32, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), { p: [0, -0.46, 0], s: [1, 0.55, 1] }), '#3f4a32'));
-    // His waxed bucket hat, a little battered (Anna asked for it back), with a thistle in flower tucked into the
+    parts.push(paint(T(new THREE.SphereGeometry(0.32, 22, 9, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), { p: [0, -0.46, 0], s: [1, 0.55, 1] }), '#3f4a32'));
+    // His waxed bucket hat, a little battered, with a thistle in flower tucked into the
     // band: a ribbed green calyx, two rings of bracts and a soft tuft of purple bristles. Seated on his dome,
     // cocked a touch back and to the side.
     {
@@ -268,7 +268,7 @@ export function buildGardener(key) {
       crown.push(paint(new THREE.LatheGeometry([[0.001, 0], [0.2, 0], [0.3, 0.09], [0.32, 0.21], [0.25, 0.33], [0.18, 0.4], [0.001, 0.4]].map(v2), 12), p => (Math.floor((Math.atan2(p.z, p.x) / (Math.PI * 2) + 0.5) * 12) % 2 ? '#47703f' : '#5f8a50')));
       for (const [y, rad, n, off] of [[0.1, 0.27, 8, 0], [0.24, 0.27, 8, 0.39]]) for (let i = 0; i < n; i++) crown.push(paint(spike(0.04, 0.17, 1.0, (i / n) * Math.PI * 2 + off, rad, y), '#3f6638'));
       const purple = p => (p.y > 0.66 ? '#c9a0ea' : '#8f52bd');
-      crown.push(paint(new THREE.ConeGeometry(0.17, 0.44, 8).translate(0, 0.58, 0), purple));
+      crown.push(paint(new THREE.ConeGeometry(0.17, 0.44, 16).translate(0, 0.58, 0), purple));
       for (const [tilt, n, off] of [[0.16, 6, 0.2], [0.42, 12, 0]]) for (let i = 0; i < n; i++) crown.push(paint(spike(0.045, 0.5, tilt, (i / n) * Math.PI * 2 + off, 0.1, 0.36), purple));
       const hat = [paint(T(cyl(0.34, 0.42, 0.3, 20), { p: [0, 0.15, 0] }), '#5b5a3a'), paint(T(cyl(0.62, 0.44, 0.08, 24), { p: [0, 0.02, 0] }), '#55543a'), paint(T(cyl(0.425, 0.425, 0.05, 20), { p: [0, 0.07, 0] }), '#3e3d29')];
       const sprig = crown.map(g => T(g, { s: [0.5, 0.5, 0.5] })).map(g => T(g, { r: [0.25, 0, -0.5] })).map(g => T(g, { p: [0.36, 0.06, 0.2] }));
@@ -291,7 +291,7 @@ export function buildGardener(key) {
   const body = mesh(merge(parts)); bob.add(body, face.mesh);
   const ring = new THREE.Mesh(T(new THREE.TorusGeometry(R * 0.55, 0.032, 8, 30), { r: [Math.PI / 2, 0, 0] }), new THREE.MeshBasicMaterial({ color: S.ring, toneMapped: false, transparent: true, opacity: 0.85 }));
   ring.position.y = ringY; bob.add(ring);
-  const glove = () => paint(T(sph(0.12, 10, 7), { s: [1, 0.85, 1.15] }), key === 'bramble' ? '#c9a46a' : '#b08a4e');       // leather gardening gloves, both
+  const glove = () => paint(T(sph(0.12, 20, 14), { s: [1, 0.85, 1.15] }), key === 'bramble' ? '#c9a46a' : '#b08a4e');       // leather gardening gloves, both
   // hands[0] is the right hand (-x: everyone faces +z), hands[1] the left
   const hands = [handL, handR].map((p, i) => {
     const h = new THREE.Group(); h.position.set(...p); h.userData.rest = p;
@@ -362,7 +362,7 @@ export function buildBarrow() {
   const geoFor = (load, broom) => {
     const k = `${load}|${broom}`; if (cache[k]) return cache[k];
     const extra = [...(LOADS[load]?.() ?? [])];
-    if (broom) extra.push(paint(T(cyl(0.032, 0.032, 2.2, 7), { p: [0.12, 0.78, -1.25], r: [1.438, 0, 0] }), WOOD), paint(T(new THREE.ConeGeometry(0.19, 0.45, 10, 1, true), { p: [0.12, 0.96, 0.09], r: [1.438 + Math.PI, 0, 0], s: [1, 1, 0.7] }), '#c2a35e'));      // the broom rides along, head over the wheel
+    if (broom) extra.push(paint(T(cyl(0.032, 0.032, 2.2, 7), { p: [0.12, 0.78, -1.25], r: [1.438, 0, 0] }), WOOD), paint(T(new THREE.ConeGeometry(0.19, 0.45, 18, 1, true), { p: [0.12, 0.96, 0.09], r: [1.438 + Math.PI, 0, 0], s: [1, 1, 0.7] }), '#c2a35e'));      // the broom rides along, head over the wheel
     return (cache[k] = merge([...base, ...extra.map(g => g.index ? g.toNonIndexed() : g)]));
   };
   const root = new THREE.Group(), pivot = new THREE.Group(); pivot.position.y = WR; root.add(pivot);

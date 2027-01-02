@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { makeFlames, makeCandleFlame, NOISE } from 'shared/flame.js';
 import { firewoodMaterials, ashMaterial, ashBed, Heap } from 'shared/kit/firewood.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeModels } from 'shared/models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { shuffle } from 'shared/engine/shuffle.js';
 import { dressed, lateTexture } from 'shared/engine/load.js';
@@ -44,8 +44,7 @@ const DRAW = {
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.012 + r() * 0.02})`; g.beginPath(); g.ellipse(r() * w, r() * h, 60 + r() * 220, 20 + r() * 60, r() * 3, 0, 7); g.fill(); }
     const chalk = (c = '#f1efe6') => { g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 3.2; g.lineCap = 'round'; };
     const hand = px => { g.font = `${px}px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive`; };
-    // Left and middle: Anna's own working board (2026-11-20: "I don't really do training, I do like representation
-    // analysis ... looking at embeddings ... Shepard's universal law of generalization, a doodle of maybe a lizard"):
+    // Left and middle: a working board about what representations look like from inside:
     // Shepard's law with its curve, cosine similarity, a dissimilarity matrix, a cloud of embeddings with one stray, a lizard
     const arrow = (a, b, c, d) => { const t = Math.atan2(d - b, c - a); g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.moveTo(c - 13 * Math.cos(t - 0.45), d - 13 * Math.sin(t - 0.45)); g.lineTo(c, d); g.lineTo(c - 13 * Math.cos(t + 0.45), d - 13 * Math.sin(t + 0.45)); g.stroke(); };
     const dot = (x, y, q = 4.5) => { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); };
@@ -138,52 +137,6 @@ function rugTexture(style, w, d) {
     for (let i = 0; i < dd.length; i += 4) { const n = (r() - 0.5) * 26; dd[i] += n; dd[i + 1] += n; dd[i + 2] += n; }
     g.putImageData(img, 0, 0);
   });
-}
-
-// ---- Models: merge a model's meshes that share a material -----------------------------
-// Returns { root, box }: a Group of merged meshes in the model's own space, its bounding box.
-// Skinned or morphing models are kept as they are. Materials are tuned for the house: a
-// little less sky reflection indoors, and alpha-tested rather than blended leaves and cloth.
-function prepareModel(src, outdoor) {
-  src.updateMatrixWorld(true);
-  const tuned = new Map(), tune = mat => {
-    if (!tuned.has(mat)) { const m = mat.clone(); m.envMapIntensity = outdoor ? 0.8 : 0.3; // A pane of glass (a clock's door, a lantern's lights, a picture's glazing) is clear glass. Its see-through-ness
-      // was in a picture that is not kept, so it was drawn solid, and the grandfather clock had no face to be seen.
-      if (m.transparent && /glass$/i.test(m.name ?? '')) { m.map = null; m.color.set(0xdfe8e6); m.opacity = 0.12; m.roughness = 0.08; m.metalness = 0; m.depthWrite = false; }
-      else if (m.transparent || m.alphaTest > 0) { m.transparent = false; m.alphaTest = 0.5; }
-      // Refracting glass (a vase, a lens, a bottle) makes the renderer draw the whole scene a second time, into
-      // a full-size texture, in every frame in which one such piece is in view. Plain clear glass instead.
-      if (m.transmission > 0) { m.transmission = 0; m.thickness = 0; m.transparent = true; m.opacity = 0.32; m.depthWrite = false; }
-      tuned.set(mat, m); }
-    return tuned.get(mat);
-  };
-  let plain = true;
-  src.traverse(n => { if (n.isSkinnedMesh || (n.isMesh && (n.morphTargetInfluences?.length || Array.isArray(n.material)))) plain = false; });
-  let root;
-  if (!plain) { root = src.clone(true); root.traverse(n => { if (n.isMesh && !Array.isArray(n.material)) n.material = tune(n.material); }); }
-  else {
-    const groups = new Map();
-    src.traverse(n => {
-      if (!n.isMesh) return;
-      let g = n.geometry.clone();
-      if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
-      g.applyMatrix4(n.matrixWorld);
-      if (n.matrixWorld.determinant() < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } }
-      for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k];
-      g.clearGroups();
-      const key = n.material.uuid + '|' + Object.keys(g.attributes).sort().map(k => k + g.attributes[k].itemSize + (g.attributes[k].normalized ? 'n' : '') + g.attributes[k].array.constructor.name).join(',');
-      if (!groups.has(key)) groups.set(key, { mat: n.material, list: [], name: n.name });
-      groups.get(key).list.push(g);
-    });
-    root = new THREE.Group();
-    for (const { mat, list, name } of groups.values()) {
-      const geo = list.length > 1 ? mergeGeometries(list) : list[0];
-      if (!geo) { console.warn('merge failed', name); continue; }
-      const mesh = new THREE.Mesh(geo, tune(mat)); mesh.name = name; root.add(mesh);
-    }
-  }
-  root.updateMatrixWorld(true);
-  return { root, box: new THREE.Box3().setFromObject(root) };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -287,7 +240,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
   const sheets = new Map(), art = new Map();
   const maxTex = Math.min(8192, renderer.capabilities.maxTextureSize);      // no sheet larger than the GPU takes
   // The graphics card's memory: each sheet whole when near, in smaller copies from further off (engine/src/sheets.js)
-  const { manage, redrawn, shown: sheetsShown } = makeSheets({ renderer, camera, vis, quality });
+  const store = makeSheets({ renderer, camera, vis, quality }), { manage, redrawn, shown: sheetsShown } = store;
   // A lit screen: black glass that shows its picture by its own light. The eye opens up after dark
   // (lighting.js, exposure), which would bleach a white page, so the glow is held level on screen.
   const screenMats = [];
@@ -405,12 +358,14 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
     if (p.job) p.job.at.push(e);
     return p;
   }
+  // how far a thing is from the visitor: from the eye, or from where they will arrive, while they are still looking on from outside
+  let arrival = null;
+  const offFrom = (x, y, z) => { const c = camera.position, d = Math.hypot(x - c.x, z - c.z) + Math.abs(y - c.y) * 3; return arrival ? Math.min(d, Math.hypot(x - arrival.x, z - arrival.z) + Math.abs(y - arrival.y) * 3) : d; };
   function pumpPictures() {
     if (!streaming) return;
-    const c = camera.position;
-    while (picLoading < 6 && picQueue.length) {
+    while (picLoading < (arrival ? 12 : 6) && picQueue.length) {
       let bi = 0, bd = Infinity;
-      for (let i = 0; i < picQueue.length; i++) for (const e of picQueue[i].at) { const d = Math.hypot(e.x - c.x, e.z - c.z) + Math.abs(e.y - c.y) * 3; if (d < bd) { bd = d; bi = i; } }
+      for (let i = 0; i < picQueue.length; i++) for (const e of picQueue[i].at) { const d = offFrom(e.x, e.y, e.z); if (d < bd) { bd = d; bi = i; } }
       const [job] = picQueue.splice(bi, 1); picLoading++;
       const done = img => { picLoading--; pictures.get(job.file).job = null; job.ok(img); pumpPictures(); };
       imgLoader.load(artUrl(job.file), done, undefined, () => done(null));
@@ -430,27 +385,12 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
     });
   }
 
-  // ---- Collected furniture -------------------------------------------------------------------
-  // Each piece belongs to a zone (visibility.js) and is drawn only when its room can be
-  // seen; within that, small things are shown only within a distance that grows with their
-  // size. Pieces load nearest first, a few at a time, so the room you stand in fills first
-  // and nothing waits on the far end of the garden. A model's meshes that share a material
-  // are merged once, when it first loads, so a bed is a few draw calls rather than thirty.
-  const cull = [];
-  let cullClock = 0;
-  animated.push((t, dt) => {
-    if (!camera || (cullClock += dt) < 0.2) return; cullClock = 0;
-    const p = camera.position;
-    for (const c of cull) {
-      const d = Math.hypot(c.x - p.x, c.z - p.z), reach = Math.max(c.outdoor ? 60 : 30, c.r * (c.outdoor ? 90 : 60)) * (quality.reach ?? 1);
-      const otherFloor = !c.outdoor && Math.abs(c.y + 4 - p.y) > 7.5;
-      c.near = d < reach && !(otherFloor && (d > 16 || c.r < 1.2));
-    }
-  });
+  // ---- Collected furniture: models.js ---------------------------------------------------------
+  const M = makeModels({ models, scene, camera, renderer, colliders, seats, vis, lazy, animated, aniso: quality.aniso ?? 8, reach: () => quality.reach ?? 1, curios: items.curios, arrived: () => registerSeats(), done: () => onChange() });
   // Called every frame after the visibility pass
   const shows = z => (Array.isArray(z) ? z.some(vis.shows) : vis.shows(z));
   function cullModels(all = false) {
-    for (const c of cull) c.o.visible = all || (c.near && (!vis || (vis.shows(c.zone) && vis.inView(c.zone, c.box))));
+    M.cull(all);
     const p = camera.position;
     for (const t of tracked) {
       let on = all || shows(t.zone);
@@ -462,63 +402,8 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
   }
   const SMALL_NEAR = 34 * (quality.reach ?? 1);                 // clutter further off than this is not drawn
 
-  const loader = new GLTFLoader(lazy), cache = new Map(), ready = new Map();
-  const load = id => { if (!cache.has(id)) cache.set(id, new Promise((ok, bad) => loader.load(`../site/assets/models/${id}/${id}.gltf`, g => ok(g.scene), undefined, bad))); return cache.get(id); };
-  // One prepared copy per model (and per indoor/outdoor tuning): meshes merged by material.
-  const prepared = (id, outdoor) => {
-    const key = id + (outdoor ? '|out' : '|in');
-    if (!ready.has(key)) ready.set(key, load(id).then(src => prepareModel(src, outdoor)));
-    return ready.get(key);
-  };
-  const queue = models.map(m => ({ m, started: false }));
-  let active = 0, left = queue.length;
-  const MAXLOAD = 4;
-  function pump() {
-    if (!streaming) return;
-    while (active < MAXLOAD) {
-      const p = camera.position; let best = null, score = Infinity;
-      for (const q of queue) {
-        if (q.started) continue;
-        const m = q.m, d = Math.hypot(m.x - p.x, m.z - p.z) + Math.abs(m.y - p.y) * 3 + (m.outdoor ? 25 : 0);
-        if (d < score) { score = d; best = q; }
-      }
-      if (!best) return;
-      best.started = true; active++;
-      place(best.m).catch(err => console.warn('could not load', best.m.id, err)).finally(() => {
-        active--; left--; registerSeats();
-        if (!left) onChange();
-        pump();
-      });
-    }
-  }
-  async function place(m) {
-    const { root, box: tb, big } = await prepared(m.id, !!m.outdoor);
-    const o = root.clone(), s = FT * (m.scale ?? 1);
-    o.scale.setScalar(s); o.rotation.y = m.rotY; o.position.set(m.x, 0, m.z); o.updateMatrixWorld(true);
-    const box = tb.clone().applyMatrix4(o.matrixWorld);
-    o.position.y = m.hang ? m.y : m.y - box.min.y;
-    const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
-    // Only furniture-sized pieces (and things outdoors) throw sunlight shadows; trinkets do not
-    const shadow = !!m.outdoor || r > 1.6;
-    o.traverse(n => { if (n.isMesh) { n.castShadow = shadow; n.receiveShadow = true; } });
-    if (m.screen?.mat) o.traverse(n => {                     // a computer's picture, on the glass the model came with
-      if (!n.isMesh || !/^screen/i.test(n.material.name)) return;
-      const g = n.geometry = n.geometry.clone(), p = g.attributes.position; g.computeBoundingBox();
-      const b = g.boundingBox, uv = new Float32Array(p.count * 2);      // the glass faces -x: across is z, up is y
-      for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getZ(i) - b.min.z) / (b.max.z - b.min.z); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y); }
-      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); n.material = m.screen.mat;
-    });
-    o.userData.cat = 'model:' + m.id;
-    await renderer.compileAsync(o, camera, scene);      // its shaders are compiled before it is shown, so its arrival does not stall a frame
-    scene.add(o);
-    const lifted = box.clone().translate(new THREE.Vector3(0, o.position.y, 0));
-    cull.push({ o, box: lifted, x: c.x, y: m.y, z: c.z, r, outdoor: !!m.outdoor, near: true, zone: vis ? vis.zoneOfBox(lifted, true, true) : '' });
-    if (m.collide) colliders.push({ x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y0: m.y, y1: m.y + Math.min(4, box.max.y - box.min.y) });
-    if (m.seat) seats.push({ x: m.x, y: m.y + m.seat + 2.45, z: m.z, yaw: m.rotY + Math.PI, label: 'sit' });
-  }
-  if (queue.length) pump(); else Promise.resolve().then(() => onChange());
   // (models and pictures begin once the house's own photos are in, materials.js `dressed`; by then main.js has put the camera where the visitor arrives)
-  dressed.then(() => { streaming = true; pumpPictures(); pump(); });
+  dressed.then(() => { streaming = true; pumpPictures(); M.start(); });
 
   // ---- Doors: shut when you arrive, opened and closed by hand ------------------------------
   // Every door's copper handle is one instance of a single mesh, moved with its door each frame
@@ -764,7 +649,17 @@ void main() {
   function chalkSave() { try { local.setItem('chalkboard3', chalk.canvas.toDataURL('image/jpeg', 0.7)); } catch { /* too big or private */ } }
 
   setupTaps({ scene, camera, materials, taps: items.taps, interact, animated, track, zoneAt });      // the taps run (taps.js)
-  return { update: (t, dt = 0.016) => { for (const f of animated) f(t, dt); }, cull: cullModels, track, zoneAt, pending: () => left, target, interact, animated, get chalk() { return chalk; }, chalkStroke, chalkWipe, chalkSave,
+  // Before the place opens (engine/ready.js). expect(p): the visitor will arrive there, so what is near it comes as soon as
+  // what is near the eye, and side by side; expect(null): they are in. unready(near): the furniture and pictures still to
+  // come, all of them or only those that could be seen in the first moments.
+  const expect = p => { arrival = p; streaming = true; pumpPictures(); M.expect(p); }, NEAR_BY = 70;
+  const unready = near => {
+    let n = picLoading + M.unready(near ? NEAR_BY : Infinity); const close = (x, y, z) => offFrom(x, y, z) < (near ? NEAR_BY : Infinity);
+    for (const j of picQueue) if (j.at.some(e => close(e.x, e.y, e.z))) n++;
+    return n;
+  };
+  const finish = async pause => pause(true);
+  return { update: (t, dt = 0.016) => { for (const f of animated) f(t, dt); }, cull: cullModels, track, zoneAt, expect, unready, finish, sheets: store, models: M, pending: () => M.left, target, interact, animated, get chalk() { return chalk; }, chalkStroke, chalkWipe, chalkSave,
     // A fresh copy of a collected model, scaled to feet, for things that move (staff, pets)
-    loadModel: async id => { const o = (await load(id)).clone(true); o.scale.setScalar(FT); o.traverse(n => { if (n.isMesh) n.castShadow = n.receiveShadow = true; }); return o; } };
+    loadModel: async id => { const o = (await M.load(id)).clone(true); o.scale.setScalar(FT); o.traverse(n => { if (n.isMesh) n.castShadow = n.receiveShadow = true; }); return o; } };
 }

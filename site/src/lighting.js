@@ -25,11 +25,13 @@
 
 import * as THREE from 'three';
 import { lampOn } from 'shared/halos.js';
+import { SOFT_FILL } from 'shared/fills.js';
 export { lampOn, makeVignette, makeHalos } from 'shared/halos.js';
 import { W } from './options.js';
 import { wx, wz } from 'shared/builder.js';
 import { F1, F2, C2, D } from './house.js';
 import { CHAPEL } from './garden/chapel.js';
+import { sunShadow } from 'shared/shadow_filter.js';
 const QS = new URLSearchParams(globalThis.location?.search ?? '');
 
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -151,6 +153,7 @@ float houseShade(vec3 p, vec3 n, float inside) {
   }
 #endif
 `;
+  sunShadow();
   for (const id of ['standard', 'physical']) {
     const S = THREE.ShaderLib[id];
     S.uniforms.uInAmb = { value: HL.amb };
@@ -176,7 +179,7 @@ float houseShade(vec3 p, vec3 n, float inside) {
   // sun or moon at all: unshadowed, they came straight through the roof, and pale things shone at night
   ch = ch.slice(0, re) + '#if defined( HOUSE_LIGHT ) && ( UNROLLED_LOOP_INDEX > 0 )\n\t\tdirectLight.color *= 1.0 - hlIn * uInK.z;\n\t\t#elif defined( HOUSE_LIGHT )\n\t\tif ( ! receiveShadow ) directLight.color *= 1.0 - hlIn;\n\t\t#endif\n\t\t' + ch.slice(re);
   // The lamps (the point lights, the first loop) are shaded in the corners too, a little
-  ch = ch.replace('RE_Direct( directLight', '#ifdef HOUSE_LIGHT\n\t\tdirectLight.color *= mix( 1.0, hlAO, uInSh.y );\n\t\t#endif\n\t\tRE_Direct( directLight');
+  ch = ch.replace('RE_Direct( directLight', '#ifdef HOUSE_LIGHT\n\t\tdirectLight.color *= mix( 1.0, hlAO, uInSh.y );\n\t\t#endif\n\t\t' + SOFT_FILL(SHAPE.fill[1]) + '\n\t\tRE_Direct( directLight'      /* (a daylight fill is soft: no highlight, no hot patch over it) */);
   // A light that cannot reach the surface is not worked out. A face turned away from the sun gets nothing from it
   // whatever the shadow map says, yet each of its pixels read the map seventeen times to find that out, and the lamps
   // that are out were shaded in full. The picture is the same to the last bit; only the work is saved. (Clear-coated

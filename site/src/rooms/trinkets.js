@@ -1,5 +1,7 @@
 // Trinkets for the gaps on the bookshelves (runs last; see kit.nooks), and the small
 // built props the ground-floor rooms and the library share (exported as props()).
+import { sides, curved } from 'shared/kit/geom.js';
+import { teapotGeo } from 'shared/kit/props.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LINEN, OAT, SAGE, RUST, NAVY, MUSTARD, CREAM, ROSE, ENAMEL, BRASS, STEEL, BLACK, GREEN, MARBLE, DARK, WHITE, G, DIRS } from 'shared/kit.js';
@@ -151,7 +153,7 @@ export function props(kit) {
   }
   const zUp = g => g.rotateX(Math.PI / 2);                 // three's y-up shapes to the frame's z-up
   // A turned piece: profile [[r, z], ...] from the bottom, out, up and back in at the top.
-  const lathe = (f, mat, x, y, z, prof, seg = 24, o) => put(f, mat, zUp(new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), seg)), x, y, z, o);
+  const lathe = (f, mat, x, y, z, prof, seg = 24, o) => put(f, mat, zUp(new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), sides(Math.max(...prof.map(q => q[0])), seg))), x, y, z, o);
   // A rounded box centred at (x, y, z), turned by yaw (about z) and tilted.
   function rbox(f, mat, x, y, z, sx, sy, sz, r = 0.04, o = {}) {
     const g = new RoundedBoxGeometry(sx, sz, sy, o.seg ?? 1, Math.min(r, sx / 2.01, sy / 2.01, sz / 2.01));
@@ -162,12 +164,12 @@ export function props(kit) {
   }
   // A plain thin board (a leaf, a sheet, a strap): 12 triangles, turned like rbox.
   const slab = (f, mat, x, y, z, sx, sy, sz, o = {}) => put(f, mat, new THREE.BoxGeometry(sx, sy, sz), x, y, z, { rot: [o.tilt ?? 0, o.roll ?? 0, o.yaw ?? 0], order: 'ZXY' });
-  const torus = (f, mat, x, y, z, R, r, arc = Math.PI * 2, o) => put(f, mat, new THREE.TorusGeometry(R, r, 8, 20, arc), x, y, z, o);
+  const torus = (f, mat, x, y, z, R, r, arc = Math.PI * 2, o) => put(f, mat, new THREE.TorusGeometry(R, r, 10, sides(R, 28), arc), x, y, z, o);
   const tube = (f, mat, pts, r = 0.02, o = {}) => {
     const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
     put(f, mat, new THREE.TubeGeometry(c, o.n ?? 24, r, 8, false));
   };
-  const sphere = (f, mat, x, y, z, r, sz = 1) => { const g = new THREE.SphereGeometry(r, 16, 12); g.scale(1, sz, 1); put(f, mat, zUp(g), x, y, z); };
+  const sphere = (f, mat, x, y, z, r, sz = 1) => { const g = new THREE.SphereGeometry(r, sides(r, 18), 14); g.scale(1, sz, 1); put(f, mat, zUp(g), x, y, z); };
 
   // ---- Tableware ----
   const GLAZE = ['c#e9e3d6/0.25', 'c#8fa8a0/0.3', 'c#c9d3d6/0.25', 'c#d8c4a8/0.3', 'c#2f4a5a/0.3', 'c#b86b52/0.35', 'c#efe6d0/0.2'];
@@ -187,11 +189,7 @@ export function props(kit) {
     lathe(f, tea, x, y, z + 0.025, [[0, 0.14], [0.112, 0.14], [0, 0.141]], 16);
     torus(f, mat, x + 0.15, y, z + 0.13, 0.04, 0.012, Math.PI * 2, { rot: [Math.PI / 2, 0, 0] });
   };
-  const teapot = (f, x, y, z, mat = 'c#e9e3d6/0.2') => {
-    lathe(f, mat, x, y, z, [[0, 0], [0.16, 0], [0.24, 0.1], [0.26, 0.2], [0.2, 0.36], [0.1, 0.4], [0.11, 0.43], [0.04, 0.47], [0.05, 0.5], [0, 0.51]], 22);
-    tube(f, mat, [[x + 0.22, y, z + 0.12], [x + 0.36, y, z + 0.26], [x + 0.42, y, z + 0.4]], 0.03);
-    torus(f, mat, x - 0.27, y, z + 0.24, 0.1, 0.022, Math.PI * 2, { rot: [Math.PI / 2, 0, 0] });
-  };
+  const teapot = (f, x, y, z, mat = 'c#e9e3d6/0.2') => put(f, mat, teapotGeo(0.86), x, y, z);
   const glass = (f, x, y, z, drink) => {
     lathe(f, 'glass', x, y, z, [[0, 0], [0.09, 0], [0.1, 0.3], [0.095, 0.3], [0.085, 0.01], [0, 0.01]], 16);
     if (drink) lathe(f, drink, x, y, z + 0.012, [[0, 0], [0.083, 0], [0.09, 0.2], [0, 0.2]], 16);
@@ -211,7 +209,7 @@ export function props(kit) {
     bud: [[0, 0], [0.6, 0], [0.75, 0.2], [0.35, 0.6], [0.2, 0.85], [0.3, 1], [0.22, 1], [0, 0.95]],
     urn: [[0, 0], [0.45, 0], [0.4, 0.1], [0.3, 0.16], [0.7, 0.45], [0.75, 0.6], [0.5, 0.85], [0.55, 1], [0.48, 1], [0, 0.95]],
   };
-  const vase = (f, x, y, z, tall, mat, kind = 'jug', wide = 0.4) => lathe(f, mat, x, y, z, VASES[kind].map(([r, h]) => [r * tall * wide, h * tall]), 24);
+  const vase = (f, x, y, z, tall, mat, kind = 'jug', wide = 0.4) => lathe(f, mat, x, y, z, (kind === 'cylinder' ? VASES[kind] : [VASES[kind][0], ...curved(VASES[kind].slice(1, -2)), ...VASES[kind].slice(-2)]).map(([r, h]) => [r * tall * wide, h * tall]), 24);
   // Flowers in a vase: a few stems with soft heads
   // A tulip's head: a tall closed cup of three petals, their tips a little apart, a hand taller than it is wide.
   function tulipHead(s, lean, dir) {
@@ -251,34 +249,9 @@ export function props(kit) {
     }
   }
   // A trailing pothos in a pot, for shelves and sills.
-  function pothos(f, x, y, z, s = 1, pot = 'c#e8e2d4/0.4', seed = 5) {
-    const r = rand(seed);
-    lathe(f, pot, x, y, z, [[0, 0], [0.18 * s, 0], [0.24 * s, 0.32 * s], [0.25 * s, 0.34 * s], [0, 0.32 * s]], 20);
-    for (let i = 0; i < 18; i++) {
-      const a = r() * 6.28, d = 0.1 + r() * 0.2, hh = 0.32 + r() * 0.25;
-      slab(f, r() < 0.5 ? 'c#4f7a3a/0.6' : 'c#6f9a4a/0.6', x + Math.cos(a) * d * s, y + Math.sin(a) * d * s, z + hh * s, 0.17 * s, 0.12 * s, 0.02, { yaw: a, tilt: 0.5 });
-    }
-    for (let k = 0; k < 3; k++) {                          // trailing vines over the front edge
-      const a = -0.6 + k * 0.6, px = x + Math.sin(a) * 0.15 * s;
-      for (let j = 0; j < 5; j++) slab(f, 'c#5a8a40/0.6', px + Math.sin(a) * j * 0.05, y + 0.22 * s + j * 0.02, z + 0.25 * s - j * 0.16 * s, 0.13 * s, 0.02, 0.1 * s, { yaw: j, tilt: 1.2 });
-    }
-  }
+  const pothos = (f, x, y, z, s = 1, pot = 'c#e8e2d4/0.4') => kit.pottedPlant(f, x, y, z, 'trailing', { size: 0.62 * s, pot, dir: Math.PI / 2, spread: 2.6, trail: 1.1 * s, reach: 0.42 * s });
 
   // ---- Clothes and shoes ----
-  // A coat on a peg: (x, y) is the peg, top is where it hangs from.
-  function coat(f, x, y, top, mat, len = 2.6, w = 1.35) {
-    const d = 0.17, body = len - 0.3;
-    const g = new THREE.CylinderGeometry(w * 0.4, w * 0.5, body, 18, 1); g.scale(1, 1, d / (w * 0.45)); g.translate(0, -body / 2, 0);   // an A-line body
-    put(f, mat, zUp(g), x, y + 0.27, top - 0.3);
-    const sh = new THREE.SphereGeometry(w * 0.44, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2); sh.scale(1, 0.32, d / (w * 0.44) * 1.05);   // rounded shoulders
-    put(f, mat, zUp(sh), x, y + 0.27, top - 0.31);
-    rbox(f, mat, x, y + 0.22, top - 0.16, 0.34, 0.2, 0.26, 0.09);                         // collar bunched on the hook
-    for (const s of [-1, 1]) {
-      const sl = new THREE.CylinderGeometry(0.1, 0.13, len * 0.55, 10, 1); sl.translate(0, -len * 0.275, 0);
-      put(f, mat, zUp(sl), x + s * w * 0.43, y + 0.29, top - 0.36, { rot: [0, s * 0.07, 0] });
-    }
-    for (let i = 0; i < 3; i++) rbox(f, 'c#2a2520/0.4', x + w * 0.03, y + 0.27 + d - 0.005, top - 0.85 - i * 0.42, 0.07, 0.03, 0.07, 0.03);   // buttons
-  }
   const scarf = (f, x, y, top, mat, len = 2.2) => {
     rbox(f, mat, x, y + 0.13, top - 0.1, 0.36, 0.18, 0.22, 0.08);
     rbox(f, mat, x - 0.1, y + 0.16, top - len / 2, 0.24, 0.07, len - 0.2, 0.03, { roll: 0.05 });
@@ -323,7 +296,7 @@ export function props(kit) {
     for (const [m, gg] of [[colour, g], ['c#2a2520/0.4', shaft], ['fir', crook]]) { zUp(gg); put(f, m, gg, x, y, z, { rot: [lean * Math.cos(yaw), lean * Math.sin(yaw), yaw], order: 'ZXY' }); }
   };
   // Folded blankets or towels in a stack.
-  const folded = (f, x, y, z, w, d, mats) => mats.forEach((m, i) => rbox(f, m, x + (i % 2 ? 0.02 : -0.02), y, z + 0.09 + i * 0.17, w, d, 0.16, 0.07));
+  const folded = (f, x, y, z, w, d, mats) => kit.foldedStack(f, x, y, z + 0.01, mats.length, mats, { w, d, t: 0.17 });
   // A woven basket (open), with an optional cushion inside.
   function basket(f, x, y, z, r = 0.8, tall = 0.6, mat = 'wicker', o = {}) {
     lathe(f, mat, x, y, z, [[0, 0], [r * 0.85, 0], [r, tall], [r * 1.04, tall + 0.04], [r * 0.96, tall + 0.05], [r * 0.9, 0.08], [0, 0.08]], 28);
@@ -362,7 +335,7 @@ export function props(kit) {
   };
   const book = (f, x, y, z, w, d, t, cover) => { rbox(f, cover, x, y, z + t / 2, w, d, t, 0.01); f.box('c#efe6d2/0.9', x - w / 2 + 0.03, x + w / 2 - 0.01, y - d / 2 + 0.01, y + d / 2 - 0.01, z + 0.012, z + t - 0.012); };
 
-  return { put, lathe, rbox, slab, torus, tube, sphere, plate, cupSaucer, teapot, glass, pitcher, bowl, vase, bouquet, snakePlant, pothos, coat, scarf, tote, hat, shoes, umbrella, folded, basket, boxBasket, photoFrame, openBook, glasses, lettersPile, book, GLAZE, rand };
+  return { put, lathe, rbox, slab, torus, tube, sphere, plate, cupSaucer, teapot, glass, pitcher, bowl, vase, bouquet, snakePlant, pothos, scarf, tote, hat, shoes, umbrella, folded, basket, boxBasket, photoFrame, openBook, glasses, lettersPile, book, GLAZE, rand };
 }
 
 // ---- The shelves -------------------------------------------------------------------------------
