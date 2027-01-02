@@ -291,7 +291,8 @@ for (const sp of items.spots ?? []) {
     const sg = new THREE.BoxGeometry(1.03, 1.03, 0.025); sg.clearGroups(); sg.addGroup(0, 24, 0); sg.addGroup(24, 6, 1); sg.addGroup(30, 6, 0);
     const sleeve = new THREE.Mesh(sg, [new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }), new THREE.MeshStandardMaterial({ map: cover, roughness: 0.5, envMapIntensity: 0.2 })]);
     sleeve.position.set(sp.x + 0.66, sp.y - 1.9, sp.z - 3.6); sleeve.rotation.set(0, Math.PI / 2, 0); sleeve.rotateX(-0.2); scene.add(sleeve); sleeve.userData.cat = 'record'; life.track(sleeve, life.zoneAt(sp.x + 0.66, sp.y - 1.9, sp.z - 3.6, 0.5));      // leaning on the front of the crate
-    life.interact.push({ x: sp.x, y: sp.y, z: sp.z, reach: 6, label: () => `put on another record${sound.nowPlaying() ? ' (now: ' + sound.nowPlaying() + ')' : ''}`, act: () => { sound.start().then(() => flash('now playing: ' + sound.next())); } });
+    life.interact.push({ x: sp.x, y: sp.y, z: sp.z, reach: 6, label: () => `put on another record${sound.nowPlaying() ? ' (now: ' + sound.nowPlaying() + ')' : ''}`, act: () => sound.change().then(flash) });
+    sound.places.music = { x: sp.x, z: sp.z, room: rooms.find(r => sp.x >= r.x0 && sp.x <= r.x1 && sp.z >= r.z0 && sp.z <= r.z1 && sp.y >= r.y0 && sp.y <= r.y1) };
   }
 }
 
@@ -393,11 +394,12 @@ const loop = now => {
   meter.begin();
   const raw = clock.tick(now), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
   sharp.turn();
-  let where = 'out';
+  let where = 'out', here = null;
   if (mode === 'walk') {
     walker.update(dt);
     const p = walker.pos;
     const r = rooms.find(r => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1 && p.y >= r.y0 && p.y <= r.y1);
+    here = r ?? null;
     const ch = !r && CHAPEL?.inside, inChapel = ch && p.x > ch.x0 && p.x < ch.x1 && p.z > ch.z0 && p.z < ch.z1 && p.y < ch.y1;      // the chapel in the garden (garden/chapel.js)
     const name = r ? r.name : inChapel ? 'The chapel' : 'Garden';
     if (name !== caption && !fpsBox) { caption = name; $('room').textContent = name; }
@@ -417,8 +419,8 @@ const loop = now => {
   halos.update(t);
   shade?.update(1 - THREE.MathUtils.smoothstep(day.light, 0.42, 0.97), dt);      // as lighting.js lampOn
   life.update(t, dt);
-  if (sound.nowPlaying()) for (const d of platters) d.rotation.y -= dt * 3.49;      // 33 1/3 rpm
-  sound.update(dt, { where, light: day.light, near: { fire: camera.position.distanceTo(FIRE_AT), clock: camera.position.distanceTo(CLOCK_AT) } });
+  if (sound.turning()) for (const d of platters) d.rotation.y -= dt * 3.49;      // 33 1/3 rpm
+  sound.update(dt, { where, light: day.light, walking: mode === 'walk', room: here, pos: camera.position, near: { fire: camera.position.distanceTo(FIRE_AT), clock: camera.position.distanceTo(CLOCK_AT) } });
   sky.update(dt, t, camera);
   cullScene();
   // (while the catalogue is open over the view, the house behind it is drawn only now and then, so that its pages turn smoothly)

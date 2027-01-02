@@ -8,7 +8,8 @@
   "duration_s": 181.16,
   "source_url": "https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg",
   "licence": "Public domain (Musopen recording, released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -21.0
  },
  {
   "file": "bach_goldberg_aria.mp3",
@@ -19,7 +20,8 @@
   "duration_s": 164.65,
   "source_url": "https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_32_Aria_da_Capo_è_Fine.flac",
   "licence": "CC0 1.0 (Open Goldberg Variations recording)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.4
  },
  {
   "file": "chopin_nocturne_op9_2.mp3",
@@ -30,7 +32,8 @@
   "duration_s": 269.58,
   "source_url": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_No._2_in_E-flat_major,_Op._9_No._2_(Frank_Levy).flac",
   "licence": "Public domain (Musopen Chopin recordings released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -22.0
  },
  {
   "file": "bach_prelude_c_major.mp3",
@@ -41,7 +44,8 @@
   "duration_s": 161.72,
   "source_url": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_01_Prelude_No._1_in_C_major,_BWV_846.ogg",
   "licence": "CC0 1.0 (Open Well-Tempered Clavier recording)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.5
  },
  {
   "file": "fireplace.ogg",
@@ -117,7 +121,8 @@
   "duration_s": 198.4,
   "source_url": "https://commons.wikimedia.org/wiki/File:Robert_Schumann_-_scenes_from_childhood,_op._15_-_vii._dreaming.ogg",
   "licence": "Public domain (Musopen recording, released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.5
  },
  {
   "file": "schumann_at_the_fireside.mp3",
@@ -128,7 +133,8 @@
   "duration_s": 71.92,
   "source_url": "https://commons.wikimedia.org/wiki/File:Robert_Schumann_-_scenes_from_childhood,_op._15_-_viii._at_the_fireside.ogg",
   "licence": "Public domain (Musopen recording, released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.4
  },
  {
   "file": "schumann_foreign_lands.mp3",
@@ -139,7 +145,8 @@
   "duration_s": 111.62,
   "source_url": "https://commons.wikimedia.org/wiki/File:Robert_Schumann_-_scenes_from_childhood,_op._15_-_i._of_foreign_lands_and_peoples.ogg",
   "licence": "Public domain (Musopen recording, released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.5
  },
  {
   "file": "beethoven_moonlight_i.mp3",
@@ -150,7 +157,8 @@
   "duration_s": 331.47,
   "source_url": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_'moonlight',_op._27_no._2_-_i._adagio_sostenuto.ogg",
   "licence": "Public domain (Musopen recording, released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.7
  },
  {
   "file": "bach_goldberg_var13.mp3",
@@ -161,7 +169,8 @@
   "duration_s": 254.48,
   "source_url": "https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_14_Variatio_13_a_2_Clav.flac",
   "licence": "CC0 1.0 (Open Goldberg Variations recording)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.5
  },
  {
   "file": "bach_prelude_e_major.mp3",
@@ -172,7 +181,8 @@
   "duration_s": 103.47,
   "source_url": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_17_Prelude_No._9_in_E_major,_BWV_854.ogg",
   "licence": "CC0 1.0 (Open Well-Tempered Clavier recording)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.5
  },
  {
   "file": "bach_prelude_a_flat.mp3",
@@ -183,7 +193,8 @@
   "duration_s": 90.93,
   "source_url": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach-_Well-Tempered_Clavier,_Book_1_-_33_Prelude_No._17_in_A-flat_major,_BWV_862.flac",
   "licence": "CC0 1.0 (Open Well-Tempered Clavier recording; this Commons copy is tagged public domain)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.4
  },
  {
   "file": "chopin_nocturne_op72_1.mp3",
@@ -194,7 +205,8 @@
   "duration_s": 270.65,
   "source_url": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_Op._posth._72_no._1.ogg",
   "licence": "CC0 1.0 (Musopen recording; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -22.4
  },
  {
   "file": "mozart_k333_andante.mp3",
@@ -205,7 +217,8 @@
   "duration_s": 325.04,
   "source_url": "https://commons.wikimedia.org/wiki/File:Wolfgang_Amadeus_Mozart_-_sonata_no._13_in_b_flat_major,_k.333_-_ii._andante_cantabile.ogg",
   "licence": "Public domain (Musopen recording, released into the public domain; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.4
  },
  {
   "file": "guitar_romance_anonimo.mp3",
@@ -216,7 +229,8 @@
   "duration_s": 166.79,
   "source_url": "https://commons.wikimedia.org/wiki/File:Romance_Anónimo_(Jeux_interdits).ogg",
   "licence": "CC0 1.0 (Musopen recording; Wikimedia Commons)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.5
  },
  {
   "file": "bach_cello_suite1_prelude.mp3",
@@ -227,7 +241,8 @@
   "duration_s": 154.67,
   "source_url": "https://commons.wikimedia.org/wiki/File:Bach_Cello_Suite_1_Prelude_(BWV_1007)_Played_by_Chris.ogg",
   "licence": "CC0 1.0 (performer's own recording, released by the uploader)",
-  "loop": false
+  "loop": false,
+  "lufs": -20.4
  },
  {
   "file": "joplin_maple_leaf_rag_marine_band_1906.mp3",
@@ -239,7 +254,8 @@
   "source_url": "https://adp.library.ucsb.edu/index.php/matrix/detail/200005528/B-3887-Maple_leaf_rag_",
   "licence": "Public domain (rag published 1899; recording published January 1907, and US sound recordings published before 1923 entered the public domain on 1 January 2022; transfer by the UCSB Library, Discography of American Historical Recordings)",
   "loop": false,
-  "order": "record-maple-leaf-rag"
+  "order": "record-maple-leaf-rag",
+  "lufs": -24.1
  },
  {
   "file": "villoldo_el_choclo_victor_orchestra_1912.mp3",
@@ -251,6 +267,7 @@
   "source_url": "https://www.loc.gov/item/jukebox-132231/",
   "licence": "Public domain (tango published 1903; recording published February 1913, and US sound recordings published before 1923 entered the public domain on 1 January 2022; transfer by the Library of Congress, National Jukebox)",
   "loop": false,
-  "order": "record-el-choclo"
+  "order": "record-el-choclo",
+  "lufs": -24.0
  }
 ]
