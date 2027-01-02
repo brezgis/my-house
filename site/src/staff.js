@@ -31,7 +31,7 @@ const wx = X => X - PLAN_W / 2, wz = Y => -Y;
 
 export function hireStaff(ctx) {
   const { THREE, scene, camera } = ctx;
-  useThree(THREE); useThreeDrinks(THREE);
+  useThree(THREE); useThreeDrinks(THREE, scene);
   const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
   const headless = !!ctx.headless;
   const nav = makeNav(ctx);

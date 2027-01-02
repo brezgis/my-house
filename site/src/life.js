@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { shuffle } from 'shared/engine/shuffle.js';
 import { dressed, lateTexture } from 'shared/engine/load.js';
 import { makeSheets, layOut, artFit, bleed } from 'shared/sheets.js';
-import { artUrl } from 'shared/engine/art.js';      // where a picture's scan is: the world's own, or one kept for all four
+import { artUrl, pictures as loadPictures } from 'shared/engine/art.js';      // where a picture's scan is: the world's own, or one kept for all four
 import { setupTaps } from './taps.js';
 import { local } from 'shared/engine/store.js';
 
@@ -346,7 +346,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
   }
   // Paintings: one sheet per room (no taller than the GPU allows), made when its pictures have loaded
   const artSize = artFit(quality);      // (sheets.js)
-  const imgLoader = new THREE.ImageLoader(lazy);
+  const loadPicture = loadPictures(quality, lazy);
   // Each picture is fetched once (however many walls hang it), nearest the visitor first and six at a time, and only once
   // the house's own photos are in (materials.js dressed): every room's paintings used to be asked for all at once at
   // start-up, and took the bandwidth the house itself was waiting for.
@@ -368,7 +368,7 @@ export function bringToLife({ scene, outdoors = scene, vis = null, quality = {},
       for (let i = 0; i < picQueue.length; i++) for (const e of picQueue[i].at) { const d = offFrom(e.x, e.y, e.z); if (d < bd) { bd = d; bi = i; } }
       const [job] = picQueue.splice(bi, 1); picLoading++;
       const done = img => { picLoading--; pictures.get(job.file).job = null; job.ok(img); pumpPictures(); };
-      imgLoader.load(artUrl(job.file), done, undefined, () => done(null));
+      loadPicture(job.file, done);
     }
   }
   for (const [zone, list] of art) {

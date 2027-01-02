@@ -348,7 +348,7 @@ export function makeParty(ctx, ui) {
   }
   // To a seat and into it: walk to the open floor beside it, then settle in, facing out of it, at its height
   // (hovering a little above the cushion)
-  const HOVER_OVER_SEAT = 0.3;      // sitting, a robot still hovers: this far (ft) between its lowest part and the cushion (Anna: "hover a bit above the chair, not really resting there")
+  const HOVER_OVER_SEAT = 0.3;      // sitting, a robot still hovers: this far (ft) between its lowest part and the cushion, so that it is never quite resting there
   function sitIn(g, q, bc, then = null) {
     if (bc === undefined || bc < 0) bc = nav.nearest(q.f, q.x, q.z, 2, 3.4, true);
     if (bc < 0) return false;
